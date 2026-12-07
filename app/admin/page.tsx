@@ -199,6 +199,7 @@ export default async function AdminDashboard() {
           <Link href="/admin/leads?ny=1" className="crm-btn"><Plus className="size-4" /> Lead</Link>
           <Link href="/admin/vagtplan?ny=1" className="crm-btn"><CalendarDays className="size-4" /> Vagt</Link>
           <Link href="/admin/tilbud" className="crm-btn"><FileSignature className="size-4" /> Tilbud</Link>
+          <Link href="/admin/brugere?ny=1#opret" className="crm-btn"><Plus className="size-4" /> Bruger</Link>
           <Link href="/admin/fakturaer" className="crm-btn crm-btn-primary"><Receipt className="size-4" /> Faktura</Link>
         </div>
       </header>
