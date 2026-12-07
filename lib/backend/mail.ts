@@ -203,6 +203,23 @@ export async function sendInviteEmail(org: Org, to: string, name: string, roleNa
   if (error) throw new Error(`Invitationen blev ikke sendt: ${error.message}`)
 }
 
+/** Welcome mail for a user an admin created with a password. The password itself is never mailed. */
+export async function sendAccountCreatedEmail(org: Org, to: string, name: string, roleName: string, link: string) {
+  if (!mailConfigured()) throw new Error("Mail er ikke sat op (RESEND_API_KEY / RESEND_EMAIL_DOMAIN mangler).")
+  const resend = new Resend(process.env.RESEND_API_KEY)
+  const firstName = name.split(" ")[0]
+  const intro = `Hej ${firstName}\n\nDer er oprettet et login til dig som ${roleName} hos ${org.name}. Du logger ind med din email (${to}) og den adgangskode, du har fået udleveret. Du kan selv skifte adgangskoden, når du er logget ind.`
+  const { error } = await resend.emails.send({
+    from: orgSender(org, "noreply"),
+    to: [to],
+    replyTo: officeEmailFor(org),
+    subject: `Din adgang til ${org.name}`,
+    text: `${intro}\n\n${link}`,
+    html: renderSystemHtml(org, intro, button(org, link, "Log ind")),
+  })
+  if (error) throw new Error(`Velkomstmailen blev ikke sendt: ${error.message}`)
+}
+
 /** Signature details for the signed-in person in this organization. */
 export async function senderFor(org: Org, userId: string, email: string | null): Promise<Sender> {
   const db = createAdminClient()

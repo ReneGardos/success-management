@@ -6,7 +6,7 @@ import { z } from "zod"
 import { requireRoleAction } from "@/lib/auth-guard"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { appUrl } from "@/lib/org"
-import { sendInviteEmail } from "@/lib/backend/mail"
+import { sendAccountCreatedEmail, sendInviteEmail } from "@/lib/backend/mail"
 
 const roleNames = { customer: "kunde", employee: "medarbejder", admin: "administrator", owner: "ejer" } as const
 const roles = ["customer", "employee", "admin", "owner"] as const
@@ -98,4 +98,64 @@ export async function inviteUser(formData: FormData) {
   }
   revalidatePath(back)
   redirect(`${back}?inviteret=${encodeURIComponent(email)}`)
+}
+
+const createSchema = inviteSchema.extend({
+  password: z.string().min(8, "Adgangskoden skal være mindst 8 tegn").max(72, "Adgangskoden må højst være 72 tegn"),
+  send_mail: z.string().optional(),
+})
+
+/** Creates a login directly with a password the admin chooses, so the person can sign in at once. */
+export async function createUser(formData: FormData) {
+  const { org } = await requireRoleAction(["admin"])
+  const parsed = createSchema.safeParse(Object.fromEntries(formData))
+  if (!parsed.success) fail(parsed.error!.issues[0]?.message ?? "Tjek felterne")
+  const { email, name, phone, role, job_title, password, send_mail } = parsed.data!
+  const db = createAdminClient()
+  const next = role === "employee" ? "/medarbejder" : role === "admin" ? "/admin" : "/kunde"
+
+  const existing = await findUserByEmail(email)
+  let userId: string
+  let passwordSet = true
+  if (existing) {
+    userId = existing.id
+    const { data: memberships } = await db.from("memberships").select("org_id").eq("user_id", userId)
+    if (memberships?.some((m) => m.org_id === org.id)) fail(`${email} er allerede bruger hos ${org.name}. Ret rollen i listen herunder.`)
+    const otherOrgs = (memberships ?? []).filter((m) => m.org_id !== org.id).length
+    if (!existing.last_sign_in_at && otherOrgs === 0) {
+      // Invited but never signed in (e.g. the invitation mail never arrived): give the login the chosen password.
+      const { error } = await db.auth.admin.updateUserById(userId, { password, email_confirm: true })
+      if (error) fail(`Adgangskoden blev ikke sat: ${error.message}`)
+    } else {
+      // A login that is in use, or belongs to another organization, keeps its own password.
+      passwordSet = false
+    }
+  } else {
+    const { data, error } = await db.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { full_name: name } })
+    if (error || !data.user) fail(`Brugeren blev ikke oprettet: ${error?.message ?? "ukendt fejl"}`)
+    userId = data!.user!.id
+  }
+
+  if (passwordSet) {
+    const { error: profileError } = await db.from("profiles").upsert({ id: userId, full_name: name, phone: phone || null, last_org_id: org.id }, { onConflict: "id" })
+    if (profileError) fail(profileError.message)
+  }
+  const { error: memberError } = await db.from("memberships").upsert({ org_id: org.id, user_id: userId, role, job_title: job_title || null }, { onConflict: "org_id,user_id" })
+  if (memberError) fail(memberError.message)
+
+  let mailNote = ""
+  if (send_mail) {
+    const link = `${appUrl()}/auth/login?next=${encodeURIComponent(`/vaelg-virksomhed?org=${org.id}&next=${next}`)}`
+    try {
+      if (passwordSet) await sendAccountCreatedEmail(org, email, name, roleNames[role], link)
+      else await sendInviteEmail(org, email, name, roleNames[role], link, true)
+    } catch (sendError) {
+      mailNote = sendError instanceof Error ? sendError.message : "Mailen blev ikke sendt"
+    }
+  }
+  revalidatePath(back)
+  const params = new URLSearchParams({ oprettet: email })
+  if (!passwordSet) params.set("eksisterende", "1")
+  if (mailNote) params.set("mailfejl", mailNote)
+  redirect(`${back}?${params}`)
 }
