@@ -9,9 +9,9 @@ export const dynamic = "force-dynamic"
 const roleLabels: Record<string, string> = { owner: "Ejer", admin: "Administrator", employee: "Medarbejder", customer: "Kunde" }
 const filters = [["alle", "Alle"], ["employee", "Medarbejdere"], ["customer", "Kunder"], ["admin", "Administratorer"], ["owner", "Ejere"]]
 
-export default async function UsersPage({ searchParams }: { searchParams: Promise<{ vis?: string; fejl?: string; gemt?: string; inviteret?: string; fjernet?: string; oprettet?: string; eksisterende?: string; mailfejl?: string }> }) {
+export default async function UsersPage({ searchParams }: { searchParams: Promise<{ vis?: string; fejl?: string; gemt?: string; inviteret?: string; fjernet?: string; ny?: string; oprettet?: string; eksisterende?: string; mailfejl?: string }> }) {
   const { user, org, orgRole } = await requireRolePage(["admin"], "/admin/brugere")
-  const { vis = "alle", fejl, gemt, inviteret, fjernet, oprettet, eksisterende, mailfejl } = await searchParams
+  const { vis = "alle", ny, fejl, gemt, inviteret, fjernet, oprettet, eksisterende, mailfejl } = await searchParams
   const { people, error } = await listPeople(org.id)
   const shown = vis === "alle" ? people : people.filter((p) => p.role === vis)
 
@@ -21,7 +21,8 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
         <Link href="/admin" className="admin-back"><ArrowLeft className="size-4" /> Tilbage til overblik</Link>
         <p className="admin-eyebrow">{org.name} / Brugere</p>
         <div className="admin-workspace-heading">
-          <div><h1>Brugere</h1><p>Invitér medarbejdere og kunder til {org.name}. Har personen allerede et login (fx i en anden virksomhed), bruges det samme login.</p></div>
+          <div><h1>Brugere</h1><p>Opret eller invitér medarbejdere, kunder og administratorer i {org.name}. Har personen allerede et login (fx i en anden virksomhed), bruges det samme login.</p></div>
+          <Link href="?ny=1#opret" className="admin-primary"><UserPlus className="size-4" aria-hidden="true" /> Opret bruger</Link>
         </div>
 
         {gemt && <p className="admin-notice is-ok" role="status">Rollen er gemt.</p>}
@@ -33,19 +34,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
         {fejl && <p className="admin-notice is-error" role="alert">{fejl}</p>}
         {error && <p className="admin-notice is-error" role="alert">Kunne ikke hente brugere: {error}</p>}
 
-        <details className="admin-form">
-          <summary><UserPlus className="size-4" aria-hidden="true" /> Invitér en ny bruger</summary>
-          <form action={inviteUser} className="admin-form-grid">
-            <label>Navn *<input name="name" required /></label>
-            <label>Email *<input name="email" type="email" required /></label>
-            <label>Telefon<input name="phone" type="tel" /></label>
-            <label>Stilling (vises i mail-signatur)<input name="job_title" /></label>
-            <label>Rolle<select name="role" defaultValue="employee"><option value="employee">Medarbejder</option><option value="customer">Kunde</option><option value="admin">Administrator</option></select></label>
-            <div className="admin-form-actions span-2"><button type="submit" className="admin-primary">Send invitation</button></div>
-          </form>
-        </details>
-
-        <details className="admin-form">
+        <details className="admin-form" id="opret" open={Boolean(ny) || undefined}>
           <summary><KeyRound className="size-4" aria-hidden="true" /> Opret bruger med adgangskode</summary>
           <p className="admin-form-hint">Personen kan logge ind med det samme – uden at vente på en mail. Giv selv adgangskoden videre, fx mundtligt eller på sms. Har personen fået en invitation, men aldrig logget ind, får login'et den nye adgangskode.</p>
           <form action={createUser} className="admin-form-grid">
@@ -57,6 +46,18 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
             <label>Adgangskode * (mindst 8 tegn)<input name="password" type="text" minLength={8} maxLength={72} required autoComplete="new-password" spellCheck={false} /></label>
             <label className="admin-check-row span-2"><input type="checkbox" name="send_mail" defaultChecked /> Send velkomstmail med login-link (adgangskoden sendes ikke med)</label>
             <div className="admin-form-actions span-2"><button type="submit" className="admin-primary">Opret bruger</button></div>
+          </form>
+        </details>
+
+        <details className="admin-form">
+          <summary><UserPlus className="size-4" aria-hidden="true" /> Invitér en ny bruger</summary>
+          <form action={inviteUser} className="admin-form-grid">
+            <label>Navn *<input name="name" required /></label>
+            <label>Email *<input name="email" type="email" required /></label>
+            <label>Telefon<input name="phone" type="tel" /></label>
+            <label>Stilling (vises i mail-signatur)<input name="job_title" /></label>
+            <label>Rolle<select name="role" defaultValue="employee"><option value="employee">Medarbejder</option><option value="customer">Kunde</option><option value="admin">Administrator</option></select></label>
+            <div className="admin-form-actions span-2"><button type="submit" className="admin-primary">Send invitation</button></div>
           </form>
         </details>
 

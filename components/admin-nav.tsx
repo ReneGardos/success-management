@@ -32,7 +32,7 @@ const groups = [
   { title: "Team og system", links: [
     { href: "/admin/oekonomi", label: "Økonomi", icon: PiggyBank },
     { href: "/admin/statistik", label: "Statistik", icon: BarChart3 },
-    { href: "/admin/brugere", label: "Medarbejdere", icon: Users },
+    { href: "/admin/brugere", label: "Brugere", icon: Users },
     { href: "/admin/dokumenter", label: "Dokumenter", icon: FolderLock },
     { href: "/admin/kurser", label: "Kurser", icon: GraduationCap },
     { href: "/admin/se-som", label: "Se som medarbejder/kunde", icon: Eye },
