@@ -25,7 +25,7 @@ export default async function PortalShell({ org, title, subtitle, items, root, p
           <span><strong>{title}</strong><small>{subtitle}</small></span>
         </Link>
         <div className="pt-top-actions">
-          {!preview && <NotificationBell pushKey={vapidPublicKey()} tone="dark" />}
+          {!preview && <NotificationBell pushKey={vapidPublicKey()} tone="light" />}
           {canSwitch && <Link href="/vaelg-virksomhed?skift=1">Skift virksomhed</Link>}
           <form action="/auth/sign-out" method="post"><button type="submit">Log ud</button></form>
         </div>

@@ -5,11 +5,11 @@ import { requireRolePage } from "@/lib/auth-guard"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { mapsLink } from "@/lib/geo"
 import { productStatusLabels } from "@/lib/backend/reports"
-import { addTask, importTasksFromQuote, updateTask } from "./actions"
+import { addTask, applyChecklist, deleteChecklistTemplate, importTasksFromQuote, saveChecklistTemplate, updateTask } from "./actions"
 
 export const dynamic = "force-dynamic"
 
-export default async function LocationDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ hentet?: string; fejl?: string }> }) {
+export default async function LocationDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ hentet?: string; fejl?: string; skabelon?: string }> }) {
   const { id } = await params
   const { org } = await requireRolePage(["admin"], `/admin/steder/${id}`)
   const sp = await searchParams
@@ -22,6 +22,14 @@ export default async function LocationDetail({ params, searchParams }: { params:
     db.from("location_products").select("status, updated_at, product:products(name)").eq("org_id", org.id).eq("location_id", id),
     db.from("cleaning_reports").select("id, created_at, status").eq("org_id", org.id).eq("location_id", id).order("created_at", { ascending: false }).limit(8),
   ])
+  const [{ data: templates }, { data: otherTasks }, { data: otherLocs }] = await Promise.all([
+    db.from("checklist_templates").select("id, name, items").eq("org_id", org.id).order("name"),
+    db.from("location_tasks").select("location_id").eq("org_id", org.id).eq("active", true).neq("location_id", id).limit(5000),
+    db.from("locations").select("id, name").eq("org_id", org.id).neq("id", id).order("name").limit(500),
+  ])
+  const otherCount = new Map<string, number>()
+  for (const t of otherTasks ?? []) otherCount.set(String(t.location_id), (otherCount.get(String(t.location_id)) ?? 0) + 1)
+  const sources = (otherLocs ?? []).filter((l) => otherCount.get(String(l.id)))
   const cust = loc.customer as unknown as { id: string; name: string; company: string | null } | null
 
   return (
@@ -34,7 +42,8 @@ export default async function LocationDetail({ params, searchParams }: { params:
           <form action={importTasksFromQuote}><input type="hidden" name="location_id" value={loc.id} /><button className="crm-btn crm-btn-primary" type="submit"><Download className="size-4" /> Hent opgaver fra tilbud</button></form>
         </div>
       </header>
-      {sp.hentet && <p className="admin-notice is-ok" role="status">{sp.hentet} opgaver hentet fra det accepterede tilbud.</p>}
+      {sp.hentet && <p className="admin-notice is-ok" role="status">{sp.hentet} opgaver lagt på tjeklisten.</p>}
+      {sp.skabelon && <p className="admin-notice is-ok" role="status">Skabelonen “{sp.skabelon}” er gemt og kan bruges på alle steder.</p>}
       {sp.fejl && <p className="admin-notice is-error" role="alert">{sp.fejl}</p>}
 
       <div className="crm-pairs">
@@ -60,6 +69,30 @@ export default async function LocationDetail({ params, searchParams }: { params:
             <textarea name="labels" rows={3} placeholder={"Én opgave pr. linje, fx\nStøvsug alle kontorer\nTøm skraldespande"} />
             <div className="crm-inline"><input name="area" placeholder="Rum (valgfri)" /><button className="crm-btn crm-btn-primary" type="submit">Tilføj opgaver</button></div>
           </form>
+          <h3 className="crm-sub-title" style={{ marginTop: 18 }}>Skabeloner</h3>
+          {(templates?.length || sources.length) ? (
+            <form action={applyChecklist} className="grid gap-2">
+              <input type="hidden" name="location_id" value={loc.id} />
+              <select name="source" required defaultValue="" aria-label="Hent tjekliste fra">
+                <option value="" disabled>Hent tjekliste fra …</option>
+                {(templates ?? []).length > 0 && <optgroup label="Skabeloner">{(templates ?? []).map((t) => <option key={t.id} value={`tpl:${t.id}`}>{t.name} ({Array.isArray(t.items) ? t.items.length : 0} opgaver)</option>)}</optgroup>}
+                {sources.length > 0 && <optgroup label="Kopiér fra et andet sted">{sources.map((l) => <option key={l.id} value={`loc:${l.id}`}>{l.name} ({otherCount.get(String(l.id))} opgaver)</option>)}</optgroup>}
+              </select>
+              <div className="crm-inline"><label style={{ display: "flex", gap: 6, alignItems: "center" }}><input type="checkbox" name="replace" /> Erstat den nuværende liste</label><button className="crm-btn crm-btn-primary" type="submit">Indsæt</button></div>
+            </form>
+          ) : <p className="crm-empty">Ingen skabeloner endnu. Lav tjeklisten her, og gem den som skabelon.</p>}
+          {(tasks ?? []).length > 0 && (
+            <form action={saveChecklistTemplate} className="crm-inline" style={{ marginTop: 10 }}>
+              <input type="hidden" name="location_id" value={loc.id} />
+              <input name="name" placeholder="Navn, fx Kontor standard" maxLength={80} required style={{ flex: 1 }} />
+              <button className="crm-btn" type="submit">Gem denne liste som skabelon</button>
+            </form>
+          )}
+          {(templates ?? []).length > 0 && (
+            <ul className="crm-list" style={{ marginTop: 8 }}>
+              {(templates ?? []).map((t) => <li key={t.id}><span>{t.name} <small>· {Array.isArray(t.items) ? t.items.length : 0} opgaver</small></span><form action={deleteChecklistTemplate}><input type="hidden" name="id" value={t.id} /><input type="hidden" name="location_id" value={loc.id} /><button className="crm-btn" type="submit" aria-label={`Slet skabelonen ${t.name}`}>Slet</button></form></li>)}
+            </ul>
+          )}
         </article>
         <article className="crm-card">
           <header className="crm-card-head"><div><h2>Produkter på stedet</h2></div><Link href="/admin/forsyning" className="crm-link">Forsyning</Link></header>

@@ -31,7 +31,7 @@ export default async function EmployeeToday({ searchParams }: { searchParams: Pr
     db.from("supply_requests").select("id", { count: "exact", head: true }).eq("org_id", org.id).eq("employee_id", userId).neq("status", "done"),
     db.from("employee_absences").select("starts_on, ends_on").eq("org_id", org.id).eq("employee_id", userId).eq("status", "approved").gte("ends_on", today),
     memberUnread(org.id, "employee", userId),
-    db.from("shift_handovers").select("id", { count: "exact", head: true }).eq("org_id", org.id).eq("status", "open").neq("employee_id", userId),
+    db.from("shift_handovers").select("id", { count: "exact", head: true }).eq("org_id", org.id).eq("status", "open").neq("employee_id", userId).or(`target_employee_id.is.null,target_employee_id.eq.${userId}`),
   ])
   const myIds = (assignments ?? []).map((a) => String(a.job_id))
   const { shifts } = await loadShifts(org.id, copenhagenToIso(addDays(today, -2), "00:00")!, copenhagenToIso(addDays(today, 30), "00:00")!, { onlyIds: myIds })
