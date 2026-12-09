@@ -7,6 +7,8 @@ import { listStaff } from "@/lib/backend/staff"
 import { inboundConfigured, mailConfigured, officeEmailFor } from "@/lib/backend/mail"
 import { kr } from "@/lib/backend/quotes"
 import { addDays, copenhagenToIso, dayKey, formatTime, mondayOf, todayLocal, weekNumber } from "@/lib/time"
+import { loadAttention } from "@/lib/backend/attention"
+import { closeEntry } from "./timer/actions"
 import { AreaChart, BarChart, Delta, Donut, HBars, Sparkline } from "@/components/charts"
 
 export const dynamic = "force-dynamic"
@@ -65,6 +67,7 @@ export default async function AdminDashboard() {
     db.from("supply_requests").select("urgent").eq("org_id", orgId).neq("status", "done").limit(1000),
     db.from("customer_feedback").select("id", { count: "exact", head: true }).eq("org_id", orgId).eq("status", "open"),
   ])
+  const attention = await loadAttention(orgId).catch(() => [])
   const openSupply = supplyRes.data ?? []
   const unpaidInvoices = invoicesRes.data ?? []
   const outstanding = unpaidInvoices.reduce((s, i) => s + Number(i.total), 0)
@@ -215,6 +218,22 @@ export default async function AdminDashboard() {
             <div className="crm-kpi-foot">{delta}<small>{sub ?? "mod forrige periode"}</small></div>
           </Link>
         ))}
+      </section>
+
+      <section className="crm-card at-card" aria-label="Kræver handling">
+        <header className="crm-card-head"><div><h2>Kræver handling</h2><p>{attention.length ? `${attention.filter((a) => a.tone === "bad").length} haster · ${attention.length} i alt` : "Intet lige nu"}</p></div><CircleAlert className="size-4 crm-muted" /></header>
+        {attention.length ? (
+          <ul className="at-list">
+            {attention.map((a) => (
+              <li key={a.key} className={`is-${a.tone}`}>
+                <Link href={a.href}><strong>{a.title}</strong><small>{a.sub}</small></Link>
+                {a.entryId ? (
+                  <form action={closeEntry}><input type="hidden" name="id" value={a.entryId} /><button type="submit" className="crm-btn" name="at" value={a.plannedEnd ? "planned" : "now"}>{a.plannedEnd ? `Tjek ud kl. ${formatTime(a.plannedEnd)}` : "Tjek ud nu"}</button></form>
+                ) : <Link href={a.href} className="crm-link">Åbn <ArrowUpRight className="size-3" /></Link>}
+              </li>
+            ))}
+          </ul>
+        ) : <p className="crm-empty">Alle er tjekket ud, vagterne er bemandet, og der er ingen åbne henvendelser. 👌</p>}
       </section>
 
       <section className="crm-pairs">

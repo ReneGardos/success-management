@@ -50,7 +50,7 @@ export default async function ReportForm({ params, searchParams }: { params: Pro
   return (
     <>
     <main className={`field${preview ? " viewas-readonly" : ""}`} style={{ ["--primary" as string]: org.color_primary, ["--accent" as string]: org.color_accent }}>
-      <Link href="/medarbejder" className="field-back"><ArrowLeft className="size-5" /> I dag</Link>
+      <Link href={`/medarbejder/vagt/${jobId}`} className="field-back"><ArrowLeft className="size-5" /> Vagten</Link>
       <header className="field-head">
         <p>{org.name} · Rengøringsrapport</p>
         <h1>{job?.title || loc?.name || "Vagt"}</h1>

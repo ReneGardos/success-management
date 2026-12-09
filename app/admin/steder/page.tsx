@@ -1,5 +1,6 @@
 import { MapPin, Plus } from "lucide-react"
 import { requireRolePage } from "@/lib/auth-guard"
+import { createAdminClient } from "@/lib/supabase/admin"
 import { loadLocations } from "@/lib/backend/shifts"
 import { mapsLink } from "@/lib/geo"
 import UseMyPosition from "@/components/use-my-position"
@@ -15,8 +16,15 @@ function LocationFields({ location }: { location?: Awaited<ReturnType<typeof loa
       <label>Adresse *<input name="address" required defaultValue={location?.address} placeholder="Vejnavn 1, 8600 Silkeborg" /></label>
       <label>Kontaktperson<input name="contact_name" defaultValue={location?.contact_name ?? ""} /></label>
       <label>Kontakttelefon<input name="contact_phone" type="tel" defaultValue={location?.contact_phone ?? ""} /></label>
-      <label className="span-2">Adgang og instruktioner (vises for medarbejderen)<textarea name="access_notes" rows={3} defaultValue={location?.access_notes ?? ""} placeholder="Nøglekode, alarm, hvor rengøringsrummet er…" /></label>
+      <label>Dørkode / nøgleboks-kode<input name="door_code" defaultValue={location?.door_code ?? ""} placeholder="Fx 4821#" autoComplete="off" /></label>
+      <label>Alarm (kode og hvordan)<input name="alarm_code" defaultValue={location?.alarm_code ?? ""} placeholder="Fx 1234 + OFF, panel til højre for døren" autoComplete="off" /></label>
+      <label>Nøgle<input name="key_info" defaultValue={location?.key_info ?? ""} placeholder="Fx nøgleboks ved bagdøren, nøgle nr. 12" /></label>
+      <label>Parkering<input name="parking_info" defaultValue={location?.parking_info ?? ""} placeholder="Fx gæsteparkering i gården" /></label>
+      <label className="span-2">Adgang – øvrigt<textarea name="access_notes" rows={2} defaultValue={location?.access_notes ?? ""} placeholder="Hvilken indgang, hvor rengøringsrummet er, hvem man melder sig hos…" /></label>
+      <label className="span-2">Sådan gør vi her (vises på vagten)<textarea name="instructions" rows={4} defaultValue={location?.instructions ?? ""} placeholder={"Fx\nStart i køkkenet.\nBrug kun den grønne klud på toiletterne.\nLås og slå alarmen til, når du går."} /></label>
+      <p className="span-2" style={{ margin: 0, fontSize: ".85rem", opacity: 0.75 }}>Koder vises kun for medarbejdere, der er sat på en vagt på stedet – ikke på ledige vagter.</p>
       <label>Tjek-ind radius (meter)<input name="radius_m" type="number" min={50} max={2000} defaultValue={location?.radius_m ?? 200} /></label>
+      <label className="admin-check-row"><input type="checkbox" name="require_gps" defaultChecked={Boolean(location?.require_gps)} /> Kræv, at medarbejderen står inden for radius ved check-in (QR-skiltet virker altid)</label>
       <div className="admin-form-actions span-2"><button type="submit" className="admin-primary">Gem sted</button></div>
     </div>
   )
@@ -26,6 +34,9 @@ export default async function LocationsPage({ searchParams }: { searchParams: Pr
   const { org } = await requireRolePage(["admin"], "/admin/steder")
   const { gemt, fejl, vis } = await searchParams
   const { locations, error } = await loadLocations(org.id, vis !== "alle")
+  const { data: taskRows } = await createAdminClient().from("location_tasks").select("location_id").eq("org_id", org.id).eq("active", true).limit(5000)
+  const taskCount = new Map<string, number>()
+  for (const t of taskRows ?? []) taskCount.set(String(t.location_id), (taskCount.get(String(t.location_id)) ?? 0) + 1)
 
   return (
     <main className="admin-shell">
@@ -56,6 +67,9 @@ export default async function LocationsPage({ searchParams }: { searchParams: Pr
                   <strong>{l.name}{!l.active ? " (inaktiv)" : ""}</strong>
                   <small><MapPin className="size-3 inline" aria-hidden="true" /> {l.address}</small>
                 </div>
+                {!(l.door_code || l.key_info || l.access_notes) && <span className="admin-badge status-new">Mangler kode/adgang</span>}
+                {!taskCount.get(l.id) ? <span className="admin-badge status-new">Mangler tjekliste</span> : <span className="admin-badge">{taskCount.get(l.id)} opgaver</span>}
+                {l.require_gps && <span className="admin-badge status-won">GPS kræves</span>}
                 <span className={`admin-badge ${l.lat !== null ? "" : "status-new"}`}>{l.lat !== null ? `Position · ${l.radius_m} m` : "Mangler position"}</span>
               </summary>
               <div className="admin-location-body">

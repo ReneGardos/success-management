@@ -82,11 +82,12 @@ export default async function EmployeeToday({ searchParams }: { searchParams: Pr
           <h1>{current ? shiftName(current) : "Tjekket ind"}</h1>
           <div className="hero-big"><Elapsed since={openEntry.check_in_at} /></div>
           <span className="hero-sub">Tjekket ind kl. {formatTime(openEntry.check_in_at)}{current?.scheduled_end ? ` · slutter ${formatTime(current.scheduled_end)}` : ""}</span>
+          {current?.scheduled_end && new Date(current.scheduled_end).getTime() + 20 * 60000 < Date.now() && <span className="hero-warn">Vagten sluttede kl. {formatTime(current.scheduled_end)}. Har du glemt at tjekke ud? Tjek ud herunder – eller skriv til kontoret, hvis tiden skal rettes.</span>}
           <div className="hero-row">
             {openEntry.job_id && <Link href={`/medarbejder/rapport/${openEntry.job_id}`} className="field-btn field-btn-primary"><ClipboardList className="size-5" /> Rengøringsrapport</Link>}
             {current && shiftAddress(current) && <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(shiftAddress(current)!)}`} target="_blank" rel="noreferrer" className="field-btn">Kort</a>}
           </div>
-          {!preview && <CheckOutForm entryId={String(openEntry.id)} />}
+          {!preview && <CheckOutForm entryId={String(openEntry.id)} reportHref={openEntry.job_id ? `/medarbejder/rapport/${openEntry.job_id}` : undefined} reportSent={openEntry.job_id ? reportStatus.get(String(openEntry.job_id)) === "submitted" : true} />}
         </section>
       ) : nextToday ? (
         <section className="hero">

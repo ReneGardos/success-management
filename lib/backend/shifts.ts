@@ -1,6 +1,6 @@
 import { createAdminClient } from "@/lib/supabase/admin"
 
-export type Location = { id: string; name: string; address: string; lat: number | null; lng: number | null; radius_m: number; contact_name: string | null; contact_phone: string | null; access_notes: string | null; active: boolean }
+export type Location = { id: string; name: string; address: string; lat: number | null; lng: number | null; radius_m: number; contact_name: string | null; contact_phone: string | null; access_notes: string | null; door_code?: string | null; alarm_code?: string | null; key_info?: string | null; parking_info?: string | null; instructions?: string | null; require_gps?: boolean; active: boolean }
 export type Shift = {
   id: string
   title: string | null

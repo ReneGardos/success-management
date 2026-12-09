@@ -137,3 +137,45 @@ export async function photoUploadTarget(orgId: string, folder: string, contentTy
 
 /** Only accept paths that were issued for this organization and folder. */
 export const pathAllowed = (orgId: string, folder: string, path: string) => new RegExp(`^${orgId}/${folder}/[0-9a-f-]{36}\\.(jpg|png|webp)$`).test(path)
+
+export type MyReportRow = { id: string; jobId: string | null; status: "draft" | "submitted"; when: string; place: string; done: number; total: number; photos: number; rating: number | null; note: string | null }
+export type MissingReport = { jobId: string; when: string; place: string; started: boolean }
+
+/** The employee's own shifts from the last 14 days that were worked but have no submitted report. */
+export async function missingReports(orgId: string, employeeId: string): Promise<MissingReport[]> {
+  const db = createAdminClient()
+  const { data: mine } = await db.from("job_assignments").select("job_id").eq("org_id", orgId).eq("employee_id", employeeId)
+  const ids = (mine ?? []).map((m) => String(m.job_id))
+  if (!ids.length) return []
+  const [{ data: jobs }, { data: reports }] = await Promise.all([
+    db.from("jobs").select("id, title, customer_name, scheduled_start, status, location:locations(name)").eq("org_id", orgId).in("id", ids).in("status", ["in_progress", "completed"]).gte("scheduled_start", new Date(Date.now() - 14 * 86400000).toISOString()).lte("scheduled_start", new Date().toISOString()).order("scheduled_start", { ascending: false }).limit(50),
+    db.from("cleaning_reports").select("job_id, status").eq("org_id", orgId).eq("employee_id", employeeId).gte("created_at", new Date(Date.now() - 20 * 86400000).toISOString()),
+  ])
+  const status = new Map((reports ?? []).map((r) => [String(r.job_id), String(r.status)]))
+  return (jobs ?? []).filter((j) => status.get(String(j.id)) !== "submitted").map((j) => ({ jobId: String(j.id), when: String(j.scheduled_start), place: j.title || (j.location as unknown as { name: string } | null)?.name || j.customer_name || "Vagt", started: status.has(String(j.id)) }))
+}
+
+export async function missingReportCount(orgId: string, employeeId: string) {
+  try { return (await missingReports(orgId, employeeId)).length } catch { return 0 }
+}
+
+/** The employee's own reports, newest first, with checklist progress and photo count. */
+export async function myReports(orgId: string, employeeId: string, limit = 60): Promise<MyReportRow[]> {
+  const db = createAdminClient()
+  const { data: reports } = await db.from("cleaning_reports").select("id, job_id, status, note, created_at, submitted_at, customer_rating, job:jobs(title, scheduled_start), location:locations(name)").eq("org_id", orgId).eq("employee_id", employeeId).order("created_at", { ascending: false }).limit(limit)
+  const ids = (reports ?? []).map((r) => String(r.id))
+  if (!ids.length) return []
+  const [{ data: items }, { data: photos }] = await Promise.all([
+    db.from("cleaning_report_items").select("report_id, done").eq("org_id", orgId).in("report_id", ids),
+    db.from("photos").select("report_id, kind").eq("org_id", orgId).in("report_id", ids),
+  ])
+  const score = new Map<string, [number, number]>()
+  for (const i of items ?? []) { const s = score.get(String(i.report_id)) ?? [0, 0]; s[1]++; if (i.done) s[0]++; score.set(String(i.report_id), s) }
+  const pics = new Map<string, number>()
+  for (const ph of photos ?? []) if (ph.kind !== "signature") pics.set(String(ph.report_id), (pics.get(String(ph.report_id)) ?? 0) + 1)
+  return (reports ?? []).map((r) => {
+    const job = r.job as unknown as { title: string | null; scheduled_start: string | null } | null
+    const [done, total] = score.get(String(r.id)) ?? [0, 0]
+    return { id: String(r.id), jobId: (r.job_id as string | null) ?? null, status: r.status as "draft" | "submitted", when: job?.scheduled_start ?? String(r.created_at), place: job?.title || (r.location as unknown as { name: string } | null)?.name || "Vagt", done, total, photos: pics.get(String(r.id)) ?? 0, rating: r.customer_rating === null || r.customer_rating === undefined ? null : Number(r.customer_rating), note: (r.note as string | null) ?? null }
+  })
+}

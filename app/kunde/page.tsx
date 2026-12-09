@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { CalendarDays, Check, ClipboardList, FileText, MessageCircle, Receipt, ShoppingBag, Star, TrendingUp } from "lucide-react"
+import { CalendarDays, Camera, Check, ClipboardList, FileText, MessageCircle, Receipt, ShoppingBag, Star, TrendingUp } from "lucide-react"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { customerPortal } from "@/lib/portal"
 import { kr } from "@/lib/backend/quotes"
@@ -82,6 +82,7 @@ export default async function CustomerOverview() {
           <div className="hero-row">
             <Link href="/kunde/besoeg" className="field-btn field-btn-primary"><CalendarDays className="size-5" /> Alle besøg</Link>
             <Link href="/kunde/bestil" className="field-btn"><ShoppingBag className="size-5" /> Bestil ekstra</Link>
+            <Link href="/kunde/feedback" className="field-btn"><Camera className="size-5" /> Send billede</Link>
           </div>
         </section>
       )}

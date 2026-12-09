@@ -3,7 +3,9 @@
 import { useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
 import { CheckCircle2, LogIn, LogOut, Hand } from "lucide-react"
+import Link from "next/link"
 import { checkIn, checkOut, claimShift } from "@/app/medarbejder/actions"
+import { clock, enqueue, looksOffline } from "@/lib/offline-queue"
 
 type Pos = { lat: number; lng: number; accuracy: number } | null
 
@@ -38,13 +40,14 @@ export function CheckInButton({ jobId, disabled }: { jobId: string; disabled?: b
   )
 }
 
-export function CheckOutForm({ entryId }: { entryId: string }) {
+export function CheckOutForm({ entryId, reportHref, reportSent }: { entryId: string; reportHref?: string; reportSent?: boolean }) {
   const router = useRouter()
   const [note, setNote] = useState("")
   const [done, setDone] = useState(true)
   const [km, setKm] = useState("")
   const [pause, setPause] = useState("")
   const [message, setMessage] = useState("")
+  const [queued, setQueued] = useState(false)
   const [pending, start] = useTransition()
   return (
     <div className="flex flex-col gap-3">
@@ -56,13 +59,28 @@ export function CheckOutForm({ entryId }: { entryId: string }) {
         <label>Kørsel (km)<input inputMode="decimal" value={km} onChange={(e) => setKm(e.target.value.replace(/[^\d,.]/g, ""))} placeholder="0" /></label>
       </div>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={done} onChange={(e) => setDone(e.target.checked)} /> <CheckCircle2 className="size-4" aria-hidden="true" /> Opgaven er færdig</label>
-      <button type="button" disabled={pending} className={`${btn} bg-foreground text-background`} onClick={() => start(async () => {
+      {reportHref && !reportSent && <p className="co-warn">Rapporten er ikke sendt endnu. <Link href={reportHref}>Udfyld tjeklisten først</Link> – eller tjek ud, og send den bagefter.</p>}
+      <button type="button" disabled={pending || queued} className={`${btn} bg-foreground text-background`} onClick={() => start(async () => {
+        const at = new Date().toISOString()
         setMessage("Finder din position…")
         const pos = await getPosition()
-        const result = await checkOut(entryId, pos, note, done, { km: Number(km.replace(",", ".")) || 0, breakMin: Number(pause) || 0 })
-        if (result.ok) navigator.vibrate?.(40)
-        setMessage(result.message)
-        if (result.ok) router.refresh()
+        const extra = { km: Number(km.replace(",", ".")) || 0, breakMin: Number(pause) || 0 }
+        const park = async () => {
+          await enqueue({ type: "checkout", entryId, pos, note, done, km: extra.km, breakMin: extra.breakMin, at })
+          navigator.vibrate?.(40)
+          setQueued(true)
+          setMessage(`Ingen forbindelse. Dit check-ud kl. ${clock(at)} er gemt på telefonen og sendes, så snart der er net.`)
+        }
+        try {
+          if (navigator.onLine === false) return await park()
+          const result = await checkOut(entryId, pos, note, done, extra)
+          if (result.ok) navigator.vibrate?.(40)
+          setMessage(result.message)
+          if (result.ok) router.refresh()
+        } catch (e) {
+          if (looksOffline(e)) await park().catch(() => setMessage("Kunne ikke tjekke ud. Prøv igen."))
+          else setMessage("Kunne ikke tjekke ud. Prøv igen.")
+        }
       })}><LogOut className="size-5" aria-hidden="true" /> {pending ? "Tjekker ud…" : "Tjek ud"}</button>
       {message && <p role="status" className="text-sm text-muted-foreground">{message}</p>}
     </div>

@@ -4,7 +4,7 @@ import { notifyAdmins, notifyCustomer, notifyUsers } from "@/lib/backend/notify"
 import { revalidatePath } from "next/cache"
 import { requireRoleAction } from "@/lib/auth-guard"
 import { createAdminClient } from "@/lib/supabase/admin"
-import { distanceMeters } from "@/lib/geo"
+import { distanceMeters, geocodeAddress } from "@/lib/geo"
 
 type Position = { lat: number; lng: number; accuracy: number } | null
 
@@ -19,13 +19,43 @@ async function assertAssigned(orgId: string, jobId: string, userId: string) {
   if (!data) throw new Error("Vagten er ikke din")
 }
 
+type Place = { id: string; name: string; address: string; lat: number | null; lng: number | null; radius_m: number; require_gps: boolean }
+
+/** A registration made offline arrives later with its own time: accepted up to 18 h back, never in the future. */
+function queuedTime(at?: string) {
+  if (!at) return null
+  const t = new Date(at).getTime()
+  if (!Number.isFinite(t)) return null
+  const now = Date.now()
+  if (t > now + 60000 || t < now - 18 * 3600000) return null
+  return now - t > 3 * 60000 ? new Date(Math.min(t, now)).toISOString() : null
+}
+
+/** The shift's location. A missing position is looked up from the address once and saved. */
+async function jobPlace(orgId: string, jobId: string): Promise<Place | null> {
+  const db = createAdminClient()
+  const { data } = await db.from("jobs").select("location:locations(id, name, address, lat, lng, radius_m, require_gps)").eq("org_id", orgId).eq("id", jobId).maybeSingle()
+  const loc = (data?.location as unknown as Place | null) ?? null
+  if (!loc) return null
+  if ((loc.lat === null || loc.lng === null) && loc.address) {
+    const c = await geocodeAddress(loc.address)
+    if (c) {
+      await db.from("locations").update({ lat: c.lat, lng: c.lng, updated_at: new Date().toISOString() }).eq("org_id", orgId).eq("id", loc.id)
+      loc.lat = c.lat
+      loc.lng = c.lng
+    }
+  }
+  return loc
+}
+
 async function distanceToJob(orgId: string, jobId: string, pos: Position) {
   if (!pos) return null
-  const { data } = await createAdminClient().from("jobs").select("location:locations(lat, lng)").eq("org_id", orgId).eq("id", jobId).maybeSingle()
-  const loc = data?.location as unknown as { lat: number | null; lng: number | null } | null
+  const loc = await jobPlace(orgId, jobId)
   if (!loc || loc.lat === null || loc.lng === null) return null
   return distanceMeters(pos.lat, pos.lng, loc.lat, loc.lng)
 }
+
+const metres = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(1).replace(".", ",")} km` : `${m} m`)
 
 /** Take an open shift. */
 export async function claimShift(jobId: string) {
@@ -48,7 +78,7 @@ export async function claimShift(jobId: string) {
   return { ok: true, message: "Vagten er din." }
 }
 
-export async function checkIn(jobId: string, pos: Position) {
+export async function checkIn(jobId: string, pos: Position, at?: string) {
   const { user, org } = await requireRoleAction(["employee", "admin"])
   try {
     await assertAssigned(org.id, jobId, user.id)
@@ -58,11 +88,21 @@ export async function checkIn(jobId: string, pos: Position) {
   const db = createAdminClient()
   const { data: openEntry } = await db.from("time_entries").select("id").eq("org_id", org.id).eq("employee_id", user.id).is("check_out_at", null).maybeSingle()
   if (openEntry) return { ok: false, message: "Du er allerede tjekket ind et andet sted. Tjek ud først." }
-  const distance = await distanceToJob(org.id, jobId, pos)
+  const place = await jobPlace(org.id, jobId)
+  const hasPlace = Boolean(place && place.lat !== null && place.lng !== null)
+  const distance = pos && hasPlace ? distanceMeters(pos.lat, pos.lng, place!.lat!, place!.lng!) : null
+  const late = queuedTime(at)
+  // Locations that require GPS: no check-in without a position inside the radius (the QR sign still works).
+  if (place?.require_gps && hasPlace) {
+    const limit = (place.radius_m ?? 200) + Math.min(150, Math.round(pos?.accuracy ?? 0))
+    if (!pos) return { ok: false, message: "Her skal du tjekke ind med placering slået til – eller scan QR-skiltet på stedet." }
+    if (distance !== null && distance > limit) return { ok: false, message: `Du er ${metres(distance)} fra stedet. Her kan du først tjekke ind, når du er fremme – eller scan QR-skiltet.` }
+  }
   const { error } = await db.from("time_entries").insert({
     org_id: org.id,
     job_id: jobId,
     employee_id: user.id,
+    ...(late ? { check_in_at: late, synced_late: true } : {}),
     check_in_lat: pos?.lat ?? null,
     check_in_lng: pos?.lng ?? null,
     check_in_accuracy_m: pos?.accuracy ?? null,
@@ -70,20 +110,31 @@ export async function checkIn(jobId: string, pos: Position) {
   })
   if (error) return { ok: false, message: "Kunne ikke tjekke ind. Prøv igen." }
   await db.from("jobs").update({ status: "in_progress", updated_at: new Date().toISOString() }).eq("org_id", org.id).eq("id", jobId).eq("status", "scheduled")
+  // Outside the location's radius (GPS inaccuracy allowed for) or no position at all: the office is told.
+  const outside = distance !== null && distance > (place?.radius_m ?? 200) + Math.min(150, Math.round(pos?.accuracy ?? 0))
+  if (outside || (!pos && hasPlace)) {
+    const { data: me } = await db.from("profiles").select("full_name").eq("id", user.id).maybeSingle()
+    await notifyAdmins(org, { kind: "shift", title: outside ? "Check-in langt fra stedet" : "Check-in uden GPS", body: `${me?.full_name ?? "En medarbejder"} · ${place?.name ?? "vagt"}${outside ? ` · ${metres(distance!)} fra adressen` : " · placering var slået fra"}`, href: "/admin/timer" }, user.id)
+  }
   refresh()
-  return { ok: true, message: distance !== null ? `Tjekket ind (${distance} m fra stedet).` : "Tjekket ind." }
+  if (!pos) return { ok: true, message: "Tjekket ind uden GPS. Slå placering til næste gang – kontoret har fået besked." }
+  if (distance === null) return { ok: true, message: "Tjekket ind. Din position er gemt." }
+  return { ok: true, message: outside ? `Tjekket ind, men du er ${metres(distance)} fra stedet. Kontoret har fået besked.` : `Tjekket ind – ${metres(distance)} fra stedet.` }
 }
 
-export async function checkOut(entryId: string, pos: Position, note: string, markDone: boolean, extra: { km?: number; breakMin?: number } = {}) {
+export async function checkOut(entryId: string, pos: Position, note: string, markDone: boolean, extra: { km?: number; breakMin?: number; at?: string } = {}) {
   const { user, org } = await requireRoleAction(["employee", "admin"])
   const db = createAdminClient()
-  const { data: entry } = await db.from("time_entries").select("id, job_id, employee_id").eq("org_id", org.id).eq("id", entryId).maybeSingle()
+  const { data: entry } = await db.from("time_entries").select("id, job_id, employee_id, check_in_at, check_out_at").eq("org_id", org.id).eq("id", entryId).maybeSingle()
   if (!entry || entry.employee_id !== user.id) return { ok: false, message: "Registreringen findes ikke." }
+  if (entry.check_out_at) return { ok: true, message: "Du er allerede tjekket ud." }
+  const late = queuedTime(extra.at)
+  const outAt = late && new Date(late).getTime() > new Date(entry.check_in_at).getTime() ? late : new Date().toISOString()
   const distance = entry.job_id ? await distanceToJob(org.id, entry.job_id, pos) : null
   const cleanNote = note.trim().slice(0, 2000)
   const { error } = await db
     .from("time_entries")
-    .update({ check_out_at: new Date().toISOString(), check_out_lat: pos?.lat ?? null, check_out_lng: pos?.lng ?? null, check_out_distance_m: distance, km: Math.max(0, Math.min(1000, Number(extra.km) || 0)), break_min: Math.max(0, Math.min(240, Math.round(Number(extra.breakMin) || 0))), ...(cleanNote ? { note: cleanNote } : {}) })
+    .update({ check_out_at: outAt, ...(late ? { synced_late: true } : {}), check_out_lat: pos?.lat ?? null, check_out_lng: pos?.lng ?? null, check_out_distance_m: distance, km: Math.max(0, Math.min(1000, Number(extra.km) || 0)), break_min: Math.max(0, Math.min(240, Math.round(Number(extra.breakMin) || 0))), ...(cleanNote ? { note: cleanNote } : {}) })
     .eq("org_id", org.id)
     .eq("id", entryId)
   if (error) return { ok: false, message: "Kunne ikke tjekke ud. Prøv igen." }

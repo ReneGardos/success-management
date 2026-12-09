@@ -6,6 +6,7 @@ import ViewAsBanner from "@/components/view-as-banner"
 import NotificationBell from "@/components/notification-bell"
 import { vapidPublicKey } from "@/lib/backend/push"
 import PortalNav, { type NavItem } from "@/components/portal-nav"
+import OfflineSync from "@/components/offline-sync"
 
 /** Branded frame for the employee and customer areas. */
 export default async function PortalShell({ org, title, subtitle, items, root, preview, canSwitch, children }: {
@@ -31,6 +32,7 @@ export default async function PortalShell({ org, title, subtitle, items, root, p
       </header>
       <PortalNav items={items} root={root} />
       <div className="pt-body">{children}</div>
+      {root === "/medarbejder" && !preview && <OfflineSync />}
     </div>
   )
 }

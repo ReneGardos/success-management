@@ -30,6 +30,12 @@ export async function saveLocation(formData: FormData) {
     contact_name: text(formData, "contact_name") || null,
     contact_phone: text(formData, "contact_phone") || null,
     access_notes: text(formData, "access_notes") || null,
+    require_gps: text(formData, "require_gps") === "on",
+    door_code: text(formData, "door_code").slice(0, 60) || null,
+    alarm_code: text(formData, "alarm_code").slice(0, 200) || null,
+    key_info: text(formData, "key_info").slice(0, 500) || null,
+    parking_info: text(formData, "parking_info").slice(0, 500) || null,
+    instructions: text(formData, "instructions").slice(0, 4000) || null,
     updated_at: new Date().toISOString(),
   }
   const { error } = id ? await db.from("locations").update(row).eq("org_id", org.id).eq("id", id) : await db.from("locations").insert({ ...row, org_id: org.id })

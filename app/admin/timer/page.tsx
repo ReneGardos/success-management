@@ -4,7 +4,7 @@ import { requireRolePage } from "@/lib/auth-guard"
 import { listStaff } from "@/lib/backend/staff"
 import { entryDurationMs, entryFarAway, entryPlace, loadTimeEntries } from "@/lib/backend/time-entries"
 import { addDays, copenhagenToIso, dayKey, formatDuration, formatTime, mondayOf, todayLocal, weekNumber } from "@/lib/time"
-import { approveEntries, correctEntry } from "./actions"
+import { approveEntries, closeEntry, correctEntry } from "./actions"
 
 export const dynamic = "force-dynamic"
 
@@ -56,7 +56,27 @@ export default async function HoursPage({ searchParams }: { searchParams: Promis
         </nav>
 
         {error && <p className="admin-notice is-error" role="alert">{error}</p>}
-        {open.length > 0 && <p className="admin-notice">Tjekket ind nu: {open.map((e) => `${names.get(e.employee_id) ?? "?"} (${entryPlace(e)}, siden ${formatTime(e.check_in_at)})`).join(" · ")}</p>}
+        {open.length > 0 && (
+          <div className="admin-notice at-open">
+            <strong>Tjekket ind nu</strong>
+            <ul>
+              {open.map((e) => {
+                const end = e.job?.scheduled_end ?? null
+                const late = Boolean(end && new Date(end).getTime() + 20 * 60000 < Date.now())
+                return (
+                  <li key={e.id} className={late ? "is-late" : ""}>
+                    <span>{names.get(e.employee_id) ?? "?"} · {entryPlace(e)} · siden {formatTime(e.check_in_at)}{late ? ` · skulle slutte ${formatTime(end!)}` : ""}</span>
+                    <form action={closeEntry} className="admin-inline-form">
+                      <input type="hidden" name="id" value={e.id} />
+                      {late && <button type="submit" name="at" value="planned">Tjek ud kl. {formatTime(end!)}</button>}
+                      <button type="submit" name="at" value="now">Tjek ud nu</button>
+                    </form>
+                  </li>
+                )
+              })}
+            </ul>
+          </div>
+        )}
 
         <section className="admin-metrics" aria-label="Timer pr. medarbejder">
           {[...totals.entries()].sort((a, b) => b[1] - a[1]).map(([id, ms]) => (
@@ -74,6 +94,9 @@ export default async function HoursPage({ searchParams }: { searchParams: Promis
                   <small>{new Date(e.check_in_at).toLocaleDateString("da-DK", { timeZone: "Europe/Copenhagen", weekday: "short", day: "numeric", month: "short" })} · {formatTime(e.check_in_at)}–{e.check_out_at ? formatTime(e.check_out_at) : "nu"} · {formatDuration(entryDurationMs(e))}</small>
                 </div>
                 {(e as unknown as { approved_at: string | null }).approved_at ? <span className="admin-badge status-won">✓ Godkendt</span> : e.check_out_at ? <span className="admin-badge">Ikke godkendt</span> : null}
+                {(e as unknown as { auto_closed_at: string | null }).auto_closed_at && <span className="admin-badge status-new">Automatisk tjekket ud</span>}
+                {(e as unknown as { synced_late: boolean }).synced_late && <span className="admin-badge" title="Registreret uden net og sendt senere">Sendt uden net</span>}
+                {(e as unknown as { method: string }).method === "qr" && <span className="admin-badge status-won">QR</span>}
                 {entryFarAway(e) && <span className="admin-badge status-new"><AlertTriangle className="size-3 inline" aria-hidden="true" /> {Math.max(e.check_in_distance_m ?? 0, e.check_out_distance_m ?? 0)} m fra stedet</span>}
               </summary>
               <div className="admin-location-body">

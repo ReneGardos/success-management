@@ -41,3 +41,21 @@ export async function approveEntries(formData: FormData) {
   revalidatePath("/admin/timer")
   revalidatePath("/admin/loen")
 }
+
+/** One tap: close an open entry at the planned end of the shift (or now). Left unapproved so it gets a look. */
+export async function closeEntry(formData: FormData) {
+  const { org } = await requireRoleAction(["admin"])
+  const id = String(formData.get("id") ?? "")
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return
+  const db = createAdminClient()
+  const { data: e } = await db.from("time_entries").select("id, employee_id, check_in_at, check_out_at, job:jobs(scheduled_end)").eq("org_id", org.id).eq("id", id).maybeSingle()
+  if (!e || e.check_out_at) return
+  const planned = (e.job as unknown as { scheduled_end: string | null } | null)?.scheduled_end ?? null
+  const usePlanned = String(formData.get("at") ?? "") === "planned" && planned && new Date(planned).getTime() > new Date(e.check_in_at).getTime() && new Date(planned).getTime() <= Date.now()
+  const out = usePlanned ? planned! : new Date().toISOString()
+  await db.from("time_entries").update({ check_out_at: out, note: "Tjekket ud af kontoret" }).eq("org_id", org.id).eq("id", id).is("check_out_at", null)
+  const { notifyUsers } = await import("@/lib/backend/notify")
+  await notifyUsers(org, [String(e.employee_id)], { kind: "shift", title: "Kontoret har tjekket dig ud", body: `Sluttid sat til kl. ${new Date(out).toLocaleTimeString("da-DK", { timeZone: "Europe/Copenhagen", hour: "2-digit", minute: "2-digit" })}. Skriv, hvis det ikke passer.`, href: "/medarbejder/timer" })
+  revalidatePath("/admin", "layout")
+  revalidatePath("/medarbejder")
+}

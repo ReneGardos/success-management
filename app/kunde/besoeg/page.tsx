@@ -18,10 +18,16 @@ export default async function CustomerVisits({ searchParams }: { searchParams: P
   const locs = p.locIds.length ? p.locIds : ["00000000-0000-0000-0000-000000000000"]
   const until = new Date(Date.now() + 70 * 86400000).toISOString()
   const [{ data: jobs }, { data: requests }, feed] = await Promise.all([
-    db.from("jobs").select("id, title, scheduled_start, scheduled_end, status, location:locations(name)").eq("org_id", p.org.id).in("location_id", locs).gte("scheduled_start", new Date().toISOString()).lte("scheduled_start", until).order("scheduled_start").limit(40),
+    db.from("jobs").select("id, title, scheduled_start, scheduled_end, status, location:locations(name)").eq("org_id", p.org.id).in("location_id", locs).gte("scheduled_start", new Date(Date.now() - 6 * 3600000).toISOString()).neq("status", "completed").lte("scheduled_start", until).order("scheduled_start").limit(40),
     db.from("visit_requests").select("id, job_id, kind, wish_date, note, status, created_at").eq("org_id", p.org.id).in("customer_id", p.ids).order("created_at", { ascending: false }).limit(30),
     p.preview || !p.customerIds[0] ? Promise.resolve(null) : calendarFeed(p.org.id, p.user.id, "customer", p.customerIds[0]),
   ])
+  const jobIds = (jobs ?? []).map((j) => String(j.id))
+  const { data: crew } = jobIds.length ? await db.from("job_assignments").select("job_id, employee_id").eq("org_id", p.org.id).in("job_id", jobIds) : { data: [] }
+  const crewIds = [...new Set((crew ?? []).map((c) => String(c.employee_id)))]
+  const { data: crewNames } = crewIds.length ? await db.from("profiles").select("id, full_name").in("id", crewIds) : { data: [] }
+  const first = new Map((crewNames ?? []).map((n) => [String(n.id), String(n.full_name ?? "").split(" ")[0]]))
+  const who = (jobId: string) => (crew ?? []).filter((c) => String(c.job_id) === jobId).map((c) => first.get(String(c.employee_id))).filter(Boolean).join(" og ")
   const pendingFor = new Map((requests ?? []).filter((r) => r.status === "pending").map((r) => [r.job_id, r]))
   const minDate = new Date().toISOString().slice(0, 10)
   return (
@@ -40,7 +46,8 @@ export default async function CustomerVisits({ searchParams }: { searchParams: P
               <li key={j.id} className={cancelled ? "is-cancelled" : ""}>
                 <div className="pt-visit-main">
                   <span className="pt-visit-date"><b>{new Date(j.scheduled_start!).toLocaleDateString("da-DK", { timeZone: "Europe/Copenhagen", day: "numeric" })}</b><small>{new Date(j.scheduled_start!).toLocaleDateString("da-DK", { timeZone: "Europe/Copenhagen", month: "short" })}</small></span>
-                  <span className="pt-visit-tx"><strong>{formatDay(j.scheduled_start!)}</strong><small>{formatTime(j.scheduled_start!)}{j.scheduled_end ? `–${formatTime(j.scheduled_end)}` : ""} · <MapPin className="size-3 inline" /> {(j.location as unknown as { name: string } | null)?.name ?? j.title}</small></span>
+                  <span className="pt-visit-tx"><strong>{formatDay(j.scheduled_start!)}</strong><small>{formatTime(j.scheduled_start!)}{j.scheduled_end ? `–${formatTime(j.scheduled_end)}` : ""} · <MapPin className="size-3 inline" /> {(j.location as unknown as { name: string } | null)?.name ?? j.title}{who(String(j.id)) ? ` · ${who(String(j.id))} kommer` : ""}</small></span>
+                  {j.status === "in_progress" && <span className="pt-pill s-in_progress">I gang nu</span>}
                   {cancelled ? <span className="pt-pill s-cancelled">Aflyst</span> : pend ? <span className="pt-pill a-pending">{pend.kind === "skip" ? "Spring over" : "Flyt"} · venter</span> : null}
                 </div>
                 {!cancelled && !pend && !p.preview && (

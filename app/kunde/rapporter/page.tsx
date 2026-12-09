@@ -1,4 +1,4 @@
-import { Check, MapPin, Star } from "lucide-react"
+import { Camera, Check, MapPin, Star } from "lucide-react"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { customerPortal } from "@/lib/portal"
 import { scoreClass } from "@/lib/quality"
@@ -65,7 +65,7 @@ export default async function CustomerReports({ searchParams }: { searchParams: 
                   <strong>{new Date(when).toLocaleDateString("da-DK", { timeZone: "Europe/Copenhagen", weekday: "long", day: "numeric", month: "long" })}</strong>
                   <small><MapPin className="size-3 inline" /> {locName.get(String(r.location_id)) ?? ""}{n ? ` · ${n} billede${n === 1 ? "" : "r"}` : ""}</small>
                 </a>
-                <b>{r.customer_rating ? <span className="rv-stars" aria-label={`${r.customer_rating} stjerner`}>{[1, 2, 3, 4, 5].map((n) => <Star key={n} className={`size-3${n <= Number(r.customer_rating) ? " is-on" : ""}`} />)}</span> : <a href={`/r/${r.public_token}#bedom`} className="pt-link">Bedøm</a>}<span className={d === t ? "is-ok" : "is-warn"}><Check className="size-4 inline" /> {d}/{t}</span></b>
+                <b>{r.customer_rating ? <span className="rv-stars" aria-label={`${r.customer_rating} stjerner`}>{[1, 2, 3, 4, 5].map((n) => <Star key={n} className={`size-3${n <= Number(r.customer_rating) ? " is-on" : ""}`} />)}</span> : <a href={`/r/${r.public_token}#bedom`} className="pt-link">Bedøm</a>}<span className={d === t ? "is-ok" : "is-warn"}><Check className="size-4 inline" /> {d}/{t}</span><a href={`/kunde/feedback?rapport=${r.id}`} className="pt-link" title="Skriv en kommentar eller send et billede til denne rapport"><Camera className="size-4 inline" /> Kommentér</a></b>
               </li>
             )
           })}
