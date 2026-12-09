@@ -32,6 +32,32 @@ export async function submitCustomerFeedback(formData: FormData) {
   redirect(`/kunde/feedback?tak=${fb?.id ?? ""}`)
 }
 
+/** Same as the form above, but returns the id so the page can upload photos to it right away (one step for the customer). */
+export async function createCustomerFeedback(locationId: string, text: string): Promise<{ ok: boolean; id?: string; message?: string }> {
+  const { org, user, ctx } = await requireRoleAction(["customer", "admin"])
+  if (await getViewAs(ctx)) return { ok: false, message: "Visning er skrivebeskyttet." }
+  const message = text.trim().slice(0, 2000)
+  if (message.length < 2) return { ok: false, message: "Skriv en kort besked om, hvad det drejer sig om." }
+  const db = createAdminClient()
+  const customers = await customerIdsFor(org.id, user.id, user.email)
+  let customerId: string | null = customers[0] ?? null
+  let locId: string | null = null
+  let locName = ""
+  if (/^[0-9a-f-]{36}$/i.test(locationId)) {
+    const { data: loc } = await db.from("locations").select("id, name, customer_id").eq("org_id", org.id).eq("id", locationId).maybeSingle()
+    if (!loc || !loc.customer_id || !customers.includes(String(loc.customer_id))) return { ok: false, message: "Stedet findes ikke." }
+    locId = String(loc.id)
+    locName = String(loc.name)
+    customerId = String(loc.customer_id)
+  }
+  const { data: profile } = await db.from("profiles").select("full_name").eq("id", user.id).maybeSingle()
+  const { data: fb, error } = await db.from("customer_feedback").insert({ org_id: org.id, location_id: locId, customer_id: customerId, author_user_id: user.id, author_name: profile?.full_name ?? user.email, message }).select("id").single()
+  if (error || !fb) return { ok: false, message: "Beskeden blev ikke sendt. Prøv igen." }
+  if (mailConfigured()) await new Resend(process.env.RESEND_API_KEY).emails.send({ from: orgSender(org, "noreply"), to: [officeEmailFor(org)], subject: `Ny besked fra kundeportalen${locName ? ` – ${locName}` : ""}`, text: `${profile?.full_name ?? user.email} skrev:\n\n${message}\n\nSe besked og billeder: ${appUrl()}/admin/feedback` }).catch(() => {})
+  await notifyAdmins(org, { kind: "feedback", title: `Ny kundebesked${locName ? ` · ${locName}` : ""}`, body: message.slice(0, 140), href: "/admin/feedback" })
+  return { ok: true, id: String(fb.id) }
+}
+
 async function ownFeedback(feedbackId: string) {
   const { org, user } = await requireRoleAction(["customer", "admin"])
   const { data } = await createAdminClient().from("customer_feedback").select("id, location_id").eq("org_id", org.id).eq("id", feedbackId).eq("author_user_id", user.id).maybeSingle()

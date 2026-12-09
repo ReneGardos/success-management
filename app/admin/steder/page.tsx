@@ -15,7 +15,13 @@ function LocationFields({ location }: { location?: Awaited<ReturnType<typeof loa
       <label>Adresse *<input name="address" required defaultValue={location?.address} placeholder="Vejnavn 1, 8600 Silkeborg" /></label>
       <label>Kontaktperson<input name="contact_name" defaultValue={location?.contact_name ?? ""} /></label>
       <label>Kontakttelefon<input name="contact_phone" type="tel" defaultValue={location?.contact_phone ?? ""} /></label>
-      <label className="span-2">Adgang og instruktioner (vises for medarbejderen)<textarea name="access_notes" rows={3} defaultValue={location?.access_notes ?? ""} placeholder="Nøglekode, alarm, hvor rengøringsrummet er…" /></label>
+      <label>Dørkode / nøgleboks-kode<input name="door_code" defaultValue={location?.door_code ?? ""} placeholder="Fx 4821#" autoComplete="off" /></label>
+      <label>Alarm (kode og hvordan)<input name="alarm_code" defaultValue={location?.alarm_code ?? ""} placeholder="Fx 1234 + OFF, panel til højre for døren" autoComplete="off" /></label>
+      <label>Nøgle<input name="key_info" defaultValue={location?.key_info ?? ""} placeholder="Fx nøgleboks ved bagdøren, nøgle nr. 12" /></label>
+      <label>Parkering<input name="parking_info" defaultValue={location?.parking_info ?? ""} placeholder="Fx gæsteparkering i gården" /></label>
+      <label className="span-2">Adgang – øvrigt<textarea name="access_notes" rows={2} defaultValue={location?.access_notes ?? ""} placeholder="Hvilken indgang, hvor rengøringsrummet er, hvem man melder sig hos…" /></label>
+      <label className="span-2">Sådan gør vi her (vises på vagten)<textarea name="instructions" rows={4} defaultValue={location?.instructions ?? ""} placeholder={"Fx\nStart i køkkenet.\nBrug kun den grønne klud på toiletterne.\nLås og slå alarmen til, når du går."} /></label>
+      <p className="span-2" style={{ margin: 0, fontSize: ".85rem", opacity: 0.75 }}>Koder vises kun for medarbejdere, der er sat på en vagt på stedet – ikke på ledige vagter.</p>
       <label>Tjek-ind radius (meter)<input name="radius_m" type="number" min={50} max={2000} defaultValue={location?.radius_m ?? 200} /></label>
       <div className="admin-form-actions span-2"><button type="submit" className="admin-primary">Gem sted</button></div>
     </div>

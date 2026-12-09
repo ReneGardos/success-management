@@ -28,7 +28,7 @@ export default function SlideCheckIn({ jobId, label = "Skub for at tjekke ind" }
       setMsg("Finder din position…")
       const pos = await position()
       const r = await checkIn(jobId, pos)
-      setMsg(r.message + (r.ok && !pos ? " (uden GPS)" : ""))
+      setMsg(r.message)
       if (r.ok) { navigator.vibrate?.(40); router.refresh() } else setX(0)
     })
   }

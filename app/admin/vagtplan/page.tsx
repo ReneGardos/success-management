@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { ChevronLeft, ChevronRight, MapPin, Users, X } from "lucide-react"
+import { ChevronLeft, ChevronRight, MapPin, Plus, Users, X } from "lucide-react"
 import { requireRolePage } from "@/lib/auth-guard"
 import { listStaff } from "@/lib/backend/staff"
 import { loadLocations, loadShifts, shiftAddress, shiftName, type Shift } from "@/lib/backend/shifts"
@@ -9,7 +9,7 @@ import { addDays, copenhagenToIso, dayKey, formatTime, mondayOf, todayLocal, wee
 import ShiftCalendar, { type CalendarDay, type CalendarShift } from "@/components/shift-calendar"
 import ShiftBoard, { type BoardShift } from "@/components/shift-board"
 
-import { deleteShift, updateShift } from "./actions"
+import { deleteShift, setShiftStaff, updateShift } from "./actions"
 
 // One colour per employee; the organization's own colours come first.
 const baseColors = ["#244963", "#927039", "#A33A32", "#5B7C99", "#7A6A8E", "#3E7C74", "#B5835A", "#4B5563"]
@@ -151,9 +151,49 @@ export default async function ShiftPlanPage({ searchParams }: { searchParams: Pr
         {conflicts.length > 0 && <p className="admin-notice is-error" role="alert">{conflicts.length} vagt{conflicts.length === 1 ? "" : "er"} har en medarbejder med godkendt fravær: {conflicts.slice(0, 4).map((s, i) => <span key={s.id}>{i ? ", " : ""}<Link href={`${base}&vagt=${s.id}`}>{shiftName(s)} {new Date(s.scheduled_start!).toLocaleDateString("da-DK", { timeZone: "Europe/Copenhagen", day: "numeric", month: "short" })}</Link></span>)}{conflicts.length > 4 ? " …" : ""}</p>}
         {!locations.length && <p className="admin-notice">Tip: <Link href="/admin/steder">Opret jeres steder</Link>, så medarbejderne kan tjekke ind med GPS.</p>}
 
+        {selected && staff.length > 0 && (() => {
+          const day = selected.scheduled_start ? dayKey(selected.scheduled_start) : ""
+          const st = selected.scheduled_start ? new Date(selected.scheduled_start).getTime() : 0
+          const en = selected.scheduled_end ? new Date(selected.scheduled_end).getTime() : st + 3600000
+          const busy = (emp: string) => shifts.some((x) => x.id !== selected.id && x.status !== "cancelled" && x.employeeIds.includes(emp) && x.scheduled_start && new Date(x.scheduled_start).getTime() < en && (x.scheduled_end ? new Date(x.scheduled_end).getTime() : new Date(x.scheduled_start).getTime() + 3600000) > st)
+          const on = staff.filter((p) => selected.employeeIds.includes(p.id))
+          const off = staff.filter((p) => !selected.employeeIds.includes(p.id))
+          const hidden = (empId: string, mode: string) => <><input type="hidden" name="id" value={selected.id} /><input type="hidden" name="back" value={base} /><input type="hidden" name="employee_id" value={empId} /><input type="hidden" name="mode" value={mode} /></>
+          return (
+            <section className="admin-form vp-staff" id="folk">
+              <div className="admin-form-title"><h2><Users className="size-4 inline" aria-hidden="true" /> Folk på vagten <small>{on.length} af {selected.max_staff}</small></h2><Link href={base} aria-label="Luk" scroll={false}><X className="size-4" /></Link></div>
+              <p className="vp-staff-sub">{shiftName(selected)}{selected.scheduled_start ? ` · ${new Date(selected.scheduled_start).toLocaleDateString("da-DK", { timeZone: "Europe/Copenhagen", weekday: "short", day: "numeric", month: "short" })} ${localTime(selected.scheduled_start)}${selected.scheduled_end ? `–${localTime(selected.scheduled_end)}` : ""}` : ""}. Ét tryk sætter på eller tager af – medarbejderen får besked med det samme.</p>
+              <div className="vp-staff-row">
+                {on.map((p) => (
+                  <form key={p.id} action={setShiftStaff} className="vp-chip is-on" style={{ ["--c" as string]: colorOf.get(p.id) }}>
+                    {hidden(p.id, "remove")}
+                    <span><i className="cal-swatch" style={{ background: colorOf.get(p.id) }} /> {p.name}{checkedIn.has(`${selected.id}|${p.id}`) ? " · tjekket ind" : ""}{day && absentOn(p.id, day) ? " · fravær!" : ""}</span>
+                    <button type="submit" aria-label={`Fjern ${p.name} fra vagten`} title="Fjern fra vagten"><X className="size-4" /></button>
+                    {selected.series_id && <button type="submit" name="scope" value="series" className="vp-chip-series" title="Fjern fra denne og alle senere i serien">hele serien</button>}
+                  </form>
+                ))}
+                {!on.length && <span className="vp-staff-empty">Ingen er sat på endnu.</span>}
+              </div>
+              {off.length > 0 && <p className="vp-staff-label">Tilføj</p>}
+              <div className="vp-staff-row">
+                {off.map((p) => {
+                  const away = Boolean(day && absentOn(p.id, day))
+                  const clash = busy(p.id)
+                  return (
+                    <form key={p.id} action={setShiftStaff} className={`vp-chip${away ? " is-away" : clash ? " is-clash" : ""}`}>
+                      {hidden(p.id, "add")}
+                      <button type="submit" title={`Sæt ${p.name} på vagten`}><Plus className="size-4" /> {p.name}{away ? " · fravær" : clash ? " · har anden vagt" : ""}</button>
+                      {selected.series_id && <button type="submit" name="scope" value="series" className="vp-chip-series" title="Sæt på denne og alle senere i serien">hele serien</button>}
+                    </form>
+                  )
+                })}
+              </div>
+            </section>
+          )
+        })()}
         {selected && (
           <form action={updateShift} className="admin-form" id="rediger">
-            <div className="admin-form-title"><h2>{shiftName(selected)}</h2><Link href={base} aria-label="Luk" scroll={false}><X className="size-4" /></Link></div>
+            <div className="admin-form-title"><h2>Tid, status og instruktioner</h2></div>
             <input type="hidden" name="id" value={selected.id} />
             <input type="hidden" name="back" value={base} />
             {shiftAddress(selected) && <p className="admin-inline-form"><MapPin className="size-4" aria-hidden="true" /> <a href={mapsLink(shiftAddress(selected))} target="_blank" rel="noreferrer">{shiftAddress(selected)}</a></p>}
@@ -164,9 +204,9 @@ export default async function ShiftPlanPage({ searchParams }: { searchParams: Pr
               <div className="admin-form-row"><label>Fra<input name="start" type="time" defaultValue={localTime(selected.scheduled_start)} /></label><label>Til<input name="end" type="time" defaultValue={localTime(selected.scheduled_end)} /></label></div>
               <label>Status<select name="status" defaultValue={selected.status}>{Object.entries(statusLabels).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
               <label>Antal medarbejdere<input name="max_staff" type="number" min={1} max={20} defaultValue={selected.max_staff} /></label>
-              {staff.length > 0 && <fieldset className="span-2"><legend><Users className="size-4 inline" aria-hidden="true" /> Medarbejdere på vagten</legend><div className="admin-checks">{staff.map((s) => <label key={s.id}><input type="checkbox" name="employees" value={s.id} defaultChecked={selected.employeeIds.includes(s.id)} /> {s.name}{checkedIn.has(`${selected.id}|${s.id}`) ? " · tjekket ind" : ""}</label>)}</div></fieldset>}
               <label className="admin-check-row span-2"><input type="checkbox" name="is_open" defaultChecked={selected.is_open} /> Ledige pladser kan tages af medarbejderne</label>
-              <label className="span-2">Instruktioner<textarea name="notes" rows={3} defaultValue={selected.notes ?? ""} /></label>
+              <label className="span-2">Instruktioner til denne vagt (vises for medarbejderen)<textarea name="notes" rows={3} defaultValue={selected.notes ?? ""} /></label>
+              {selected.location_id && <p className="span-2" style={{ margin: 0, fontSize: ".85rem" }}>Kode, nøgle, alarm og faste instruktioner retter du under <Link href="/admin/steder">Steder</Link>; tjeklisten under <Link href={`/admin/steder/${selected.location_id}`}>stedets tjekliste</Link>.</p>}
               <div className="admin-form-actions span-2"><button type="submit" className="admin-primary">Gem vagt</button></div>
             </div>
           </form>

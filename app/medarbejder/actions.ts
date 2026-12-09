@@ -4,7 +4,7 @@ import { notifyAdmins, notifyCustomer, notifyUsers } from "@/lib/backend/notify"
 import { revalidatePath } from "next/cache"
 import { requireRoleAction } from "@/lib/auth-guard"
 import { createAdminClient } from "@/lib/supabase/admin"
-import { distanceMeters } from "@/lib/geo"
+import { distanceMeters, geocodeAddress } from "@/lib/geo"
 
 type Position = { lat: number; lng: number; accuracy: number } | null
 
@@ -19,13 +19,33 @@ async function assertAssigned(orgId: string, jobId: string, userId: string) {
   if (!data) throw new Error("Vagten er ikke din")
 }
 
+type Place = { id: string; name: string; address: string; lat: number | null; lng: number | null; radius_m: number }
+
+/** The shift's location. A missing position is looked up from the address once and saved. */
+async function jobPlace(orgId: string, jobId: string): Promise<Place | null> {
+  const db = createAdminClient()
+  const { data } = await db.from("jobs").select("location:locations(id, name, address, lat, lng, radius_m)").eq("org_id", orgId).eq("id", jobId).maybeSingle()
+  const loc = (data?.location as unknown as Place | null) ?? null
+  if (!loc) return null
+  if ((loc.lat === null || loc.lng === null) && loc.address) {
+    const c = await geocodeAddress(loc.address)
+    if (c) {
+      await db.from("locations").update({ lat: c.lat, lng: c.lng, updated_at: new Date().toISOString() }).eq("org_id", orgId).eq("id", loc.id)
+      loc.lat = c.lat
+      loc.lng = c.lng
+    }
+  }
+  return loc
+}
+
 async function distanceToJob(orgId: string, jobId: string, pos: Position) {
   if (!pos) return null
-  const { data } = await createAdminClient().from("jobs").select("location:locations(lat, lng)").eq("org_id", orgId).eq("id", jobId).maybeSingle()
-  const loc = data?.location as unknown as { lat: number | null; lng: number | null } | null
+  const loc = await jobPlace(orgId, jobId)
   if (!loc || loc.lat === null || loc.lng === null) return null
   return distanceMeters(pos.lat, pos.lng, loc.lat, loc.lng)
 }
+
+const metres = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(1).replace(".", ",")} km` : `${m} m`)
 
 /** Take an open shift. */
 export async function claimShift(jobId: string) {
@@ -58,7 +78,9 @@ export async function checkIn(jobId: string, pos: Position) {
   const db = createAdminClient()
   const { data: openEntry } = await db.from("time_entries").select("id").eq("org_id", org.id).eq("employee_id", user.id).is("check_out_at", null).maybeSingle()
   if (openEntry) return { ok: false, message: "Du er allerede tjekket ind et andet sted. Tjek ud først." }
-  const distance = await distanceToJob(org.id, jobId, pos)
+  const place = await jobPlace(org.id, jobId)
+  const hasPlace = Boolean(place && place.lat !== null && place.lng !== null)
+  const distance = pos && hasPlace ? distanceMeters(pos.lat, pos.lng, place!.lat!, place!.lng!) : null
   const { error } = await db.from("time_entries").insert({
     org_id: org.id,
     job_id: jobId,
@@ -70,8 +92,16 @@ export async function checkIn(jobId: string, pos: Position) {
   })
   if (error) return { ok: false, message: "Kunne ikke tjekke ind. Prøv igen." }
   await db.from("jobs").update({ status: "in_progress", updated_at: new Date().toISOString() }).eq("org_id", org.id).eq("id", jobId).eq("status", "scheduled")
+  // Outside the location's radius (GPS inaccuracy allowed for) or no position at all: the office is told.
+  const outside = distance !== null && distance > (place?.radius_m ?? 200) + Math.min(150, Math.round(pos?.accuracy ?? 0))
+  if (outside || (!pos && hasPlace)) {
+    const { data: me } = await db.from("profiles").select("full_name").eq("id", user.id).maybeSingle()
+    await notifyAdmins(org, { kind: "shift", title: outside ? "Check-in langt fra stedet" : "Check-in uden GPS", body: `${me?.full_name ?? "En medarbejder"} · ${place?.name ?? "vagt"}${outside ? ` · ${metres(distance!)} fra adressen` : " · placering var slået fra"}`, href: "/admin/timer" }, user.id)
+  }
   refresh()
-  return { ok: true, message: distance !== null ? `Tjekket ind (${distance} m fra stedet).` : "Tjekket ind." }
+  if (!pos) return { ok: true, message: "Tjekket ind uden GPS. Slå placering til næste gang – kontoret har fået besked." }
+  if (distance === null) return { ok: true, message: "Tjekket ind. Din position er gemt." }
+  return { ok: true, message: outside ? `Tjekket ind, men du er ${metres(distance)} fra stedet. Kontoret har fået besked.` : `Tjekket ind – ${metres(distance)} fra stedet.` }
 }
 
 export async function checkOut(entryId: string, pos: Position, note: string, markDone: boolean, extra: { km?: number; breakMin?: number } = {}) {

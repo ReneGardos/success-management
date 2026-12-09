@@ -127,13 +127,20 @@ export async function updateShift(formData: FormData) {
   if (error) redirect(`${safeBack(formData)}${safeBack(formData).includes("?") ? "&" : "?"}fejl=${encodeURIComponent(error.message)}`)
   if (!updated?.length) return
   const { data: before } = await db.from("job_assignments").select("employee_id").eq("org_id", org.id).eq("job_id", id)
-  await db.from("job_assignments").delete().eq("org_id", org.id).eq("job_id", id)
-  if (employees.length) await db.from("job_assignments").insert(employees.map((employee_id) => ({ org_id: org.id, job_id: id, employee_id })))
   const prev = new Set((before ?? []).map((b) => String(b.employee_id)))
   const when = update.scheduled_start ? new Date(update.scheduled_start as string).toLocaleString("da-DK", { timeZone: "Europe/Copenhagen", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : ""
-  await notifyUsers(org, employees.filter((e) => !prev.has(e)), { kind: "shift", title: "Du har fået en ny vagt", body: when, href: "/medarbejder/vagter" })
-  await notifyUsers(org, employees.filter((e) => prev.has(e)), { kind: "shift", title: "En af dine vagter er ændret", body: when, href: "/medarbejder/vagter" })
-  await notifyUsers(org, [...prev].filter((e) => !employees.includes(e)), { kind: "shift", title: "Du er taget af en vagt", body: when, href: "/medarbejder/vagter" })
+  if (formData.has("employees_sync")) {
+    // Old-style form with checkboxes: the ticked list replaces the people on the shift.
+    await db.from("job_assignments").delete().eq("org_id", org.id).eq("job_id", id)
+    if (employees.length) await db.from("job_assignments").insert(employees.map((employee_id) => ({ org_id: org.id, job_id: id, employee_id })))
+    await notifyUsers(org, employees.filter((e) => !prev.has(e)), { kind: "shift", title: "Du har fået en ny vagt", body: when, href: "/medarbejder/vagter" })
+    await notifyUsers(org, employees.filter((e) => prev.has(e)), { kind: "shift", title: "En af dine vagter er ændret", body: when, href: "/medarbejder/vagter" })
+    await notifyUsers(org, [...prev].filter((e) => !employees.includes(e)), { kind: "shift", title: "Du er taget af en vagt", body: when, href: "/medarbejder/vagter" })
+  } else {
+    // People are added and removed with the quick buttons; here only the shift itself changes.
+    await db.from("jobs").update({ is_open: text(formData, "is_open") === "on" && prev.size < maxStaff }).eq("org_id", org.id).eq("id", id)
+    await notifyUsers(org, [...prev], { kind: "shift", title: "En af dine vagter er ændret", body: when, href: `/medarbejder/vagt/${id}` })
+  }
   refresh()
   redirect(`${safeBack(formData)}${safeBack(formData).includes("?") ? "&" : "?"}gemt=1`)
 }
@@ -157,6 +164,64 @@ export async function deleteShift(formData: FormData) {
   await db.from("jobs").delete().eq("org_id", org.id).in("id", ids)
   refresh()
   redirect(`${safeBack(formData)}${safeBack(formData).includes("?") ? "&" : "?"}slettet=${ids.length}`)
+}
+
+/** One tap in the shift panel: put one employee on a shift, or take one off. Optionally the same for the rest of the series. */
+export async function setShiftStaff(formData: FormData) {
+  const { org } = await requireRoleAction(["admin"])
+  const back = safeBack(formData)
+  const sep = back.includes("?") ? "&" : "?"
+  const id = text(formData, "id")
+  const employeeId = text(formData, "employee_id")
+  const mode = text(formData, "mode") === "remove" ? "remove" : "add"
+  const series = text(formData, "scope") === "series"
+  const uuid = /^[0-9a-f-]{36}$/i
+  if (!uuid.test(id) || !uuid.test(employeeId)) redirect(back)
+  const db = createAdminClient()
+  const { data: job } = await db.from("jobs").select("id, series_id, scheduled_start, max_staff").eq("org_id", org.id).eq("id", id).maybeSingle()
+  if (!job) redirect(back)
+  if (mode === "add" && !(await onlyStaff(org.id, [employeeId])).length) redirect(`${back}${sep}fejl=${encodeURIComponent("Medarbejderen findes ikke.")}`)
+  let jobs: { id: string; max_staff: number | null; scheduled_start: string | null }[] = [job!]
+  if (series && job!.series_id) {
+    const { data: rest } = await db.from("jobs").select("id, max_staff, scheduled_start").eq("org_id", org.id).eq("series_id", job!.series_id).gte("scheduled_start", job!.scheduled_start).neq("status", "cancelled").limit(400)
+    jobs = rest ?? jobs
+  }
+  const ids = jobs.map((j) => String(j.id))
+  const { data: existing } = await db.from("job_assignments").select("job_id, employee_id").eq("org_id", org.id).in("job_id", ids)
+  const count = new Map<string, number>()
+  const has = new Set<string>()
+  for (const a of existing ?? []) {
+    count.set(String(a.job_id), (count.get(String(a.job_id)) ?? 0) + 1)
+    if (a.employee_id === employeeId) has.add(String(a.job_id))
+  }
+  const { data: who } = await db.from("profiles").select("full_name").eq("id", employeeId).maybeSingle()
+  const first = (who?.full_name ?? "Medarbejderen").split(" ")[0]
+  const when = job!.scheduled_start ? new Date(job!.scheduled_start).toLocaleString("da-DK", { timeZone: "Europe/Copenhagen", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : ""
+  let n = 0
+  if (mode === "add") {
+    const add = ids.filter((j) => !has.has(j))
+    n = add.length
+    if (add.length) {
+      const { error } = await db.from("job_assignments").insert(add.map((job_id) => ({ org_id: org.id, job_id, employee_id: employeeId })))
+      if (error) redirect(`${back}${sep}fejl=${encodeURIComponent(error.message)}`)
+      // More people than planned: the shift simply grows. Full shifts are no longer open.
+      for (const j of jobs.filter((x) => add.includes(String(x.id)))) {
+        const now = (count.get(String(j.id)) ?? 0) + 1
+        if (now >= Number(j.max_staff ?? 1)) await db.from("jobs").update({ is_open: false, max_staff: Math.min(20, Math.max(now, Number(j.max_staff ?? 1))) }).eq("org_id", org.id).eq("id", j.id)
+      }
+      await notifyUsers(org, [employeeId], { kind: "shift", title: add.length === 1 ? "Du har fået en ny vagt" : `Du har fået ${add.length} nye vagter`, body: add.length === 1 ? when : `Første gang ${when}`, href: add.length === 1 ? `/medarbejder/vagt/${add[0]}` : "/medarbejder/vagter" })
+    }
+  } else {
+    const remove = ids.filter((j) => has.has(j))
+    n = remove.length
+    if (remove.length) {
+      await db.from("job_assignments").delete().eq("org_id", org.id).eq("employee_id", employeeId).in("job_id", remove)
+      await db.from("shift_handovers").update({ status: "withdrawn" }).eq("org_id", org.id).eq("employee_id", employeeId).eq("status", "open").in("job_id", remove)
+      await notifyUsers(org, [employeeId], { kind: "shift", title: remove.length === 1 ? "Du er taget af en vagt" : `Du er taget af ${remove.length} vagter`, body: remove.length === 1 ? when : `Fra ${when}`, href: "/medarbejder/vagter" })
+    }
+  }
+  refresh()
+  redirect(`${back}${sep}vagt=${id}&tildelt=${encodeURIComponent(mode === "add" ? `${first} er sat på ${n === 1 ? "vagten" : `${n} vagter`}` : `${first} er taget af ${n === 1 ? "vagten" : `${n} vagter`}`)}`)
 }
 
 /** Assign (or remove) one employee on the existing shifts of the selected days. */

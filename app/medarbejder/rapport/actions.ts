@@ -155,3 +155,37 @@ export async function registerSignature(reportId: string, path: string, name: st
   revalidatePath(`/medarbejder/rapport/${report.job_id}`)
   return { ok: !error, message: error?.message }
 }
+
+/** Photo taken straight from the shift page: it lands on the employee's report for that shift (created if needed). */
+async function shiftReport(jobId: string) {
+  const { org, user, ctx } = await requireRoleAction(["employee", "admin"])
+  if (await getViewAs(ctx)) throw new Error("Visning er skrivebeskyttet.")
+  if (!/^[0-9a-f-]{36}$/i.test(jobId)) throw new Error("Vagten findes ikke.")
+  const db = createAdminClient()
+  const { data: assigned } = await db.from("job_assignments").select("job_id").eq("org_id", org.id).eq("job_id", jobId).eq("employee_id", user.id).maybeSingle()
+  if (!assigned) throw new Error("Vagten er ikke din.")
+  const { ensureReport } = await import("@/lib/backend/reports")
+  const reportId = await ensureReport(org.id, jobId, user.id)
+  const { data: report } = await db.from("cleaning_reports").select("id, location_id").eq("org_id", org.id).eq("id", reportId).maybeSingle()
+  return { org, user, reportId, locationId: (report?.location_id as string | null) ?? null }
+}
+
+export async function shiftUploadTarget(jobId: string) {
+  const { org, reportId } = await shiftReport(jobId)
+  return photoUploadTarget(org.id, `reports/${reportId}`, "image/jpeg")
+}
+
+export async function registerShiftPhoto(jobId: string, path: string, kind: string, caption: string) {
+  let r: Awaited<ReturnType<typeof shiftReport>>
+  try { r = await shiftReport(jobId) } catch (e) { return { ok: false, message: e instanceof Error ? e.message : "Fejl" } }
+  if (!pathAllowed(r.org.id, `reports/${r.reportId}`, path)) return { ok: false, message: "Ugyldigt billede." }
+  const k = ["issue", "unusual", "before", "after"].includes(kind) ? kind : "issue"
+  const text = caption.trim().slice(0, 200) || null
+  const { error } = await createAdminClient().from("photos").insert({ org_id: r.org.id, report_id: r.reportId, location_id: r.locationId, uploaded_by: r.user.id, kind: k, path, caption: text })
+  if (!error && k === "issue") {
+    const { data: me } = await createAdminClient().from("profiles").select("full_name").eq("id", r.user.id).maybeSingle()
+    await notifyAdmins(r.org, { kind: "report", title: "Billede af et problem", body: `${me?.full_name ?? "En medarbejder"}${text ? ` · ${text}` : ""}`, href: `/admin/rapporter/${r.reportId}` }, r.user.id)
+  }
+  revalidatePath(`/medarbejder/vagt/${jobId}`)
+  return { ok: !error, message: error?.message }
+}

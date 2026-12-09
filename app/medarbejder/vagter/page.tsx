@@ -55,7 +55,7 @@ export default async function EmployeeShifts({ searchParams }: { searchParams: P
             {shifts.map((s) => (
               <div key={s.id} className="pt-dayblock">
                 <p className="pt-day">{formatDay(s.scheduled_start!)}{off(dayKey(s.scheduled_start!)) ? <span className="pt-pill s-cancelled">Fravær</span> : null}</p>
-                <ShiftCard shift={s} href={`/medarbejder/vagt/${s.id}`}>
+                <ShiftCard shift={s} href={`/medarbejder/vagt/${s.id}`} hideAccess={vis === "ledige"}>
                   {offeredByMe.has(s.id) && vis !== "ledige" && <span className="pt-pill a-pending">Sat til overtagelse</span>}
                   {vis === "ledige" && offeredByOthers.has(s.id) && !preview && <div className="pt-actions"><span className="pt-pill a-pending">Kollega søger afløser</span><TakeOver handoverId={offeredByOthers.get(s.id)!} /></div>}
                   {vis === "ledige" && !offeredByOthers.has(s.id) && !preview && <div className="pt-actions"><ClaimButton jobId={s.id} /><span className="pt-muted">{s.max_staff - s.employeeIds.length} ledig{s.max_staff - s.employeeIds.length === 1 ? "" : "e"} plads{s.max_staff - s.employeeIds.length === 1 ? "" : "er"}</span></div>}
