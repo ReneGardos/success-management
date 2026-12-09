@@ -6,7 +6,7 @@ import { redirect } from "next/navigation"
 import { requireRoleAction } from "@/lib/auth-guard"
 import { notifyUsers } from "@/lib/backend/notify"
 import { createAdminClient } from "@/lib/supabase/admin"
-import { addDays, copenhagenToIso } from "@/lib/time"
+import { addDays, copenhagenToIso, dayKey, mondayOf } from "@/lib/time"
 import { expandDates, MAX_OCCURRENCES, repeatOptions, type RepeatRule } from "@/lib/recurrence"
 
 const text = (formData: FormData, key: string) => String(formData.get(key) ?? "").trim()
@@ -325,4 +325,57 @@ export async function moveShift(input: { jobId: string; toDate: string; from: st
   if (moved) await notifyUsers(org, [...staffNow].filter((e) => e !== to), { kind: "shift", title: "En af dine vagter er flyttet", body: when, href: "/medarbejder/vagter" })
   refresh()
   return { ok: true, message: moved ? `Flyttet til ${when}.` : "Opdateret." }
+}
+
+/** Copies every shift in one week (Mon–Sun) to another week: same weekday, same clock time. Existing identical shifts are skipped. */
+export async function copyWeek(formData: FormData) {
+  const { org } = await requireRoleAction(["admin"])
+  const back = safeBack(formData)
+  const sep = back.includes("?") ? "&" : "?"
+  const fail = (m: string): never => redirect(`${back}${sep}fejl=${encodeURIComponent(m)}`)
+  const isDay = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v)
+  if (!isDay(text(formData, "from")) || !isDay(text(formData, "to"))) fail("Vælg en uge at kopiere til.")
+  const from = mondayOf(text(formData, "from"))
+  const to = mondayOf(text(formData, "to"))
+  if (from === to) fail("Vælg en anden uge end den, du kopierer fra.")
+  const withStaff = text(formData, "with_staff") === "on"
+  const db = createAdminClient()
+  const { data: source } = await db.from("jobs").select("*").eq("org_id", org.id).neq("status", "cancelled").gte("scheduled_start", copenhagenToIso(from, "00:00")!).lt("scheduled_start", copenhagenToIso(addDays(from, 7), "00:00")!).order("scheduled_start").limit(500)
+  if (!source?.length) fail("Der er ingen vagter i ugen at kopiere.")
+  const { data: existing } = await db.from("jobs").select("location_id, title, scheduled_start").eq("org_id", org.id).neq("status", "cancelled").gte("scheduled_start", copenhagenToIso(to, "00:00")!).lt("scheduled_start", copenhagenToIso(addDays(to, 7), "00:00")!).limit(1000)
+  const key = (j: { location_id: string | null; title: string | null; scheduled_start: string | null }) => `${j.location_id ?? j.title ?? ""}|${j.scheduled_start ? new Date(j.scheduled_start).toISOString() : ""}`
+  const taken = new Set((existing ?? []).map(key))
+  const clock = (iso: string) => new Date(iso).toLocaleTimeString("sv-SE", { timeZone: "Europe/Copenhagen", hour: "2-digit", minute: "2-digit" })
+  const dayIndex = (day: string) => Math.round((new Date(`${day}T12:00:00Z`).getTime() - new Date(`${from}T12:00:00Z`).getTime()) / 86400000)
+  const { data: asg } = withStaff ? await db.from("job_assignments").select("job_id, employee_id").eq("org_id", org.id).in("job_id", source!.map((j) => j.id)) : { data: [] }
+  const staffOf = new Map<string, string[]>()
+  for (const a of asg ?? []) staffOf.set(String(a.job_id), [...(staffOf.get(String(a.job_id)) ?? []), String(a.employee_id)])
+  // People with approved absence in the target week are left off (the shift then shows as missing staff).
+  const { data: absences } = withStaff ? await db.from("employee_absences").select("employee_id, starts_on, ends_on").eq("org_id", org.id).eq("status", "approved").lte("starts_on", addDays(to, 6)).gte("ends_on", to) : { data: [] }
+  const away = (emp: string, day: string) => (absences ?? []).some((a) => a.employee_id === emp && a.starts_on <= day && a.ends_on >= day)
+
+  let made = 0, skipped = 0, leftOff = 0
+  const perEmployee = new Map<string, number>()
+  for (const j of source!) {
+    const srcDay = dayKey(j.scheduled_start)
+    const day = addDays(to, dayIndex(srcDay))
+    const start = copenhagenToIso(day, clock(j.scheduled_start))!
+    const dur = j.scheduled_end ? new Date(j.scheduled_end).getTime() - new Date(j.scheduled_start).getTime() : 0
+    const end = dur ? new Date(new Date(start).getTime() + dur).toISOString() : null
+    if (taken.has(key({ location_id: j.location_id, title: j.title, scheduled_start: start }))) { skipped++; continue }
+    const people = (staffOf.get(String(j.id)) ?? []).filter((e) => { if (away(e, day)) { leftOff++; return false } return true })
+    const { id: _id, created_at: _c, updated_at: _u, completed_at: _d, employee_note: _n, customer_note: _cn, customer_note_at: _ca, ...rest } = j
+    const { data: row, error } = await db.from("jobs").insert({ ...rest, scheduled_start: start, scheduled_end: end, status: "scheduled", series_id: null, is_open: withStaff ? (people.length < Number(j.max_staff ?? 1) ? j.is_open : false) : true }).select("id").single()
+    if (error || !row) continue
+    made++
+    if (people.length) {
+      await db.from("job_assignments").insert(people.map((employee_id) => ({ org_id: org.id, job_id: row.id, employee_id })))
+      for (const e of people) perEmployee.set(e, (perEmployee.get(e) ?? 0) + 1)
+    }
+  }
+  const week = new Date(`${to}T12:00:00Z`).toLocaleDateString("da-DK", { day: "numeric", month: "short", timeZone: "UTC" })
+  for (const [emp, n] of perEmployee) await notifyUsers(org, [emp], { kind: "shift", title: n === 1 ? "Du har fået en ny vagt" : `Du har fået ${n} nye vagter`, body: `Ugen fra ${week}. Se dem i kalenderen.`, href: `/medarbejder/vagter?md=${to.slice(0, 7)}&dag=${to}` })
+  refresh()
+  const target = back.replace(/dato=\d{4}-\d{2}-\d{2}/, `dato=${to}`)
+  redirect(`${target}${target.includes("?") ? "&" : "?"}tildelt=${encodeURIComponent(`${made} vagt${made === 1 ? "" : "er"} kopieret${skipped ? `, ${skipped} fandtes allerede` : ""}${leftOff ? `, ${leftOff} uden medarbejder pga. fravær` : ""}`)}`)
 }

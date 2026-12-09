@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { ChevronLeft, ChevronRight, MapPin, Plus, Users, X } from "lucide-react"
+import { ChevronLeft, ChevronRight, Copy, MapPin, Plus, Users, X } from "lucide-react"
 import { requireRolePage } from "@/lib/auth-guard"
 import { listStaff } from "@/lib/backend/staff"
 import { loadLocations, loadShifts, shiftAddress, shiftName, type Shift } from "@/lib/backend/shifts"
@@ -9,7 +9,7 @@ import { addDays, copenhagenToIso, dayKey, formatTime, mondayOf, todayLocal, wee
 import ShiftCalendar, { type CalendarDay, type CalendarShift } from "@/components/shift-calendar"
 import ShiftBoard, { type BoardShift } from "@/components/shift-board"
 
-import { deleteShift, setShiftStaff, updateShift } from "./actions"
+import { copyWeek, deleteShift, setShiftStaff, updateShift } from "./actions"
 
 // One colour per employee; the organization's own colours come first.
 const baseColors = ["#244963", "#927039", "#A33A32", "#5B7C99", "#7A6A8E", "#3E7C74", "#B5835A", "#4B5563"]
@@ -233,6 +233,19 @@ export default async function ShiftPlanPage({ searchParams }: { searchParams: Pr
           </nav>
         )}
 
+        {view !== "month" && (
+          <details className="admin-form vp-copy">
+            <summary><Copy className="size-4" aria-hidden="true" /> Kopiér hele ugen til en anden uge</summary>
+            <form action={copyWeek} className="admin-form-grid">
+              <input type="hidden" name="from" value={gridStart} />
+              <input type="hidden" name="back" value={base} />
+              <p className="span-2" style={{ margin: 0 }}>Alle {visibleShifts.filter((s) => s.status !== "cancelled").length} vagter i uge {weekNumber(gridStart)} kopieres til samme ugedag og klokkeslæt. Vagter, der allerede findes i den nye uge, springes over.</p>
+              <label>Kopiér til ugen med datoen<input type="date" name="to" required defaultValue={addDays(gridStart, 7)} /></label>
+              <label className="admin-check-row"><input type="checkbox" name="with_staff" defaultChecked /> Med de samme medarbejdere (fravær springes over)</label>
+              <div className="admin-form-actions span-2"><button type="submit" className="admin-primary">Kopiér ugen</button></div>
+            </form>
+          </details>
+        )}
         {view === "board" ? (
           <ShiftBoard
             days={boardDays}

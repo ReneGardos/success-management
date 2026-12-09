@@ -12,7 +12,8 @@ import SlideCheckIn from "@/components/slide-check-in"
 import GeoStatus from "@/components/geo-status"
 import PhotoUpload from "@/components/photo-upload"
 import { Countdown, Elapsed } from "@/components/live-clock"
-import { OfferShift, TakeOver } from "@/components/handover-actions"
+import { DeclineOffer, OfferShift, TakeOver } from "@/components/handover-actions"
+import { listStaff } from "@/lib/backend/staff"
 import { registerShiftPhoto, shiftUploadTarget } from "../../rapport/actions"
 
 export const dynamic = "force-dynamic"
@@ -38,7 +39,7 @@ export default async function ShiftDetail({ params }: { params: Promise<{ id: st
   const loc = s.location
   const none = Promise.resolve({ data: [] as never[] })
   const [{ data: handovers }, { data: colleagues }, { data: tasks }, { data: entry }, { data: myReport }, { data: lastReports }, { data: stock }, { data: complaints }] = await Promise.all([
-    db.from("shift_handovers").select("id, employee_id, status").eq("org_id", p.org.id).eq("job_id", id).eq("status", "open"),
+    db.from("shift_handovers").select("id, employee_id, status, target_employee_id, reason").eq("org_id", p.org.id).eq("job_id", id).eq("status", "open"),
     s.employeeIds.length ? db.from("profiles").select("id, full_name, phone").in("id", s.employeeIds) : none,
     s.location_id ? db.from("location_tasks").select("label, area").eq("org_id", p.org.id).eq("location_id", s.location_id).eq("active", true).order("position").limit(60) : none,
     db.from("time_entries").select("id, check_in_at, check_out_at, check_in_distance_m, method").eq("org_id", p.org.id).eq("employee_id", p.userId).eq("job_id", id).order("check_in_at", { ascending: false }).limit(1).maybeSingle(),
@@ -55,9 +56,17 @@ export default async function ShiftDetail({ params }: { params: Promise<{ id: st
   const complaintUrls = await signedUrls((complaintPhotos ?? []).map((ph) => String(ph.path)))
 
   const myOffer = (handovers ?? []).find((h) => h.employee_id === p.userId)
-  const otherOffer = (handovers ?? []).find((h) => h.employee_id !== p.userId)
+  // Offers from others that I may take: open to everyone, or addressed to me.
+  const otherOffer = (handovers ?? []).find((h) => h.employee_id !== p.userId && (!h.target_employee_id || h.target_employee_id === p.userId))
+  const askedMe = otherOffer?.target_employee_id === p.userId
+  const { staff: allStaff } = mine || askedMe || myOffer?.target_employee_id ? await listStaff(p.org.id) : { staff: [] as { id: string; name: string }[] }
+  const swapWith = allStaff.filter((x) => x.id !== p.userId && !s.employeeIds.includes(x.id)).map((x) => ({ id: x.id, name: x.name }))
+  const askedName = myOffer?.target_employee_id ? allStaff.find((x) => x.id === myOffer.target_employee_id)?.name ?? "Din kollega" : null
+  const askerName = otherOffer ? allStaff.find((x) => x.id === otherOffer.employee_id)?.name?.split(" ")[0] ?? "En kollega" : ""
   const { data: anyOpen } = await db.from("time_entries").select("id, job_id").eq("org_id", p.org.id).eq("employee_id", p.userId).is("check_out_at", null).maybeSingle()
-  const isToday = new Date(s.scheduled_start!).toLocaleDateString("sv-SE", { timeZone: "Europe/Copenhagen" }) === todayLocal()
+  // "Today" also covers night shifts: from 2 h before start until 2 h after the planned end, even past midnight.
+  const endMs = s.scheduled_end ? new Date(s.scheduled_end).getTime() : t + 8 * 3600000
+  const isToday = new Date(s.scheduled_start!).toLocaleDateString("sv-SE", { timeZone: "Europe/Copenhagen" }) === todayLocal() || (Date.now() >= t - 2 * 3600000 && Date.now() <= endMs + 2 * 3600000)
   const checkedIn = Boolean(entry && !entry.check_out_at)
   const checkedOut = Boolean(entry?.check_out_at)
   const canCheckIn = mine && !p.preview && isToday && !checkedIn && !anyOpen && s.status !== "completed" && s.status !== "cancelled"
@@ -112,10 +121,17 @@ export default async function ShiftDetail({ params }: { params: Promise<{ id: st
             <p className="pt-muted">Du kan tjekke ind her på siden på selve dagen.</p>
           ) : null}
           <Link href={`/medarbejder/rapport/${s.id}`} className="field-btn field-btn-primary"><ClipboardList className="size-5" /> {submitted ? "Se eller ret rapporten" : report ? `Fortsæt tjeklisten (${doneCount}/${total})` : "Åbn tjekliste og rapport"}</Link>
-          {s.status === "scheduled" && t > Date.now() && <OfferShift jobId={s.id} openId={myOffer?.id} />}
+          {s.status === "scheduled" && t > Date.now() && <OfferShift jobId={s.id} openId={myOffer?.id} colleagues={swapWith} askedName={askedName} />}
         </section>
       )}
-      {!mine && otherOffer && !p.preview && <section className="pt-card pt-warn"><h2>Kan du tage vagten?</h2><p className="pt-muted">En kollega har sat vagten til overtagelse.</p><TakeOver handoverId={otherOffer.id} /></section>}
+      {!mine && otherOffer && !p.preview && (
+        <section className="pt-card pt-warn sd-actions">
+          <h2>{askedMe ? `${askerName} spørger: kan du tage vagten?` : "Kan du tage vagten?"}</h2>
+          <p className="pt-muted" style={{ margin: 0 }}>{askedMe ? "Du er spurgt direkte. Siger du ja, er vagten din med det samme." : "En kollega har sat vagten til overtagelse."}{otherOffer.reason ? ` Årsag: ${otherOffer.reason}` : ""}</p>
+          <TakeOver handoverId={otherOffer.id} />
+          {askedMe && <DeclineOffer handoverId={otherOffer.id} />}
+        </section>
+      )}
 
       {mine && s.status !== "cancelled" && (
         <details className="pt-card sd-how" open={canCheckIn && !report}>
