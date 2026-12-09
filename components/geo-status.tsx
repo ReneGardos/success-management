@@ -11,7 +11,7 @@ const metres = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(1).replace(".",
  * Live "how far am I from the location" line above the check-in slider.
  * Starts by itself when location access is already granted; otherwise the employee taps to allow it.
  */
-export default function GeoStatus({ lat, lng, radius, address }: { lat: number | null; lng: number | null; radius: number; address?: string }) {
+export default function GeoStatus({ lat, lng, radius, address, required }: { lat: number | null; lng: number | null; radius: number; address?: string; required?: boolean }) {
   const [state, setState] = useState<State>("idle")
   const [fix, setFix] = useState<{ d: number | null; acc: number } | null>(null)
   const watch = useRef<number | null>(null)
@@ -57,7 +57,7 @@ export default function GeoStatus({ lat, lng, radius, address }: { lat: number |
       <span>
         <strong>Placering er blokeret</strong>
         <small>iPhone: Indstillinger → Anonymitet → Lokalitetstjenester → Safari → “Ved brug”. Android: tryk på hængelåsen i adresselinjen → Tilladelser → Placering → Tillad. Genindlæs så siden.</small>
-        <small>Du kan stadig tjekke ind uden GPS eller med QR-skiltet på stedet – så får kontoret besked.</small>
+        <small>{required ? "Her kræves placering. Slå den til, eller scan QR-skiltet på stedet." : "Du kan stadig tjekke ind uden GPS eller med QR-skiltet på stedet – så får kontoret besked."}</small>
       </span>
     </div>
   )
@@ -69,7 +69,7 @@ export default function GeoStatus({ lat, lng, radius, address }: { lat: number |
       {near ? <LocateFixed className="size-5" /> : <Navigation className="size-5" />}
       <span>
         <strong>{near ? `Du er ved stedet (${metres(fix.d)})` : `Du er ${metres(fix.d)} fra stedet`}</strong>
-        <small>{near ? `Klar til check-in · nøjagtighed ±${fix.acc} m` : `Tjek ind, når du er fremme${address ? ` på ${address}` : ""}. Tjekker du ind herfra, får kontoret besked.`}</small>
+        <small>{near ? `Klar til check-in · nøjagtighed ±${fix.acc} m` : `Tjek ind, når du er fremme${address ? ` på ${address}` : ""}. ${required ? "Her kan du først tjekke ind, når du er fremme." : "Tjekker du ind herfra, får kontoret besked."}`}</small>
       </span>
     </p>
   )

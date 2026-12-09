@@ -555,3 +555,18 @@ a.crm-kpi:hover { border-color: color-mix(in srgb, var(--adm-primary) 35%, var(-
 .vp-chip .vp-chip-series { border-left: 1px solid var(--crm-line, #E6E8EC); font-size: .78rem; font-weight: 600; color: var(--crm-muted, #4B5563); padding: 0 12px; }
 .vp-chip.is-away { border-style: dashed; color: #B42318; }
 .vp-chip.is-clash { border-style: dashed; color: #B54708; }
+
+/* Overview: "needs action" list, open entries on the hours page */
+.at-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.at-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0 10px 12px; border-bottom: 1px solid var(--crm-line, #E6E8EC); border-left: 4px solid #98A2B3; margin-bottom: 2px; }
+.at-list li:last-child { border-bottom: 0; }
+.at-list li.is-bad { border-left-color: #D92D20; }
+.at-list li.is-warn { border-left-color: #F79009; }
+.at-list li > a:first-child { display: grid; min-width: 0; flex: 1; color: inherit; text-decoration: none; }
+.at-list strong { font-weight: 650; }
+.at-list small { color: var(--crm-muted, #6B7280); overflow: hidden; text-overflow: ellipsis; }
+.at-list form { margin: 0; flex: none; }
+.at-open ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.at-open li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.at-open li.is-late > span { color: #B42318; font-weight: 650; }
+.at-open form { margin: 0; }

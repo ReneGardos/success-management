@@ -4,6 +4,7 @@ import { useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { Camera, Loader2 } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
+import { enqueue, looksOffline } from "@/lib/offline-queue"
 
 type Target = { path: string; token: string }
 
@@ -26,7 +27,9 @@ export async function shrink(file: File): Promise<Blob> {
  * Camera/photo picker. `requestTarget` and `register` are server actions bound to the report or feedback,
  * so the server decides where a photo may go.
  */
-export default function PhotoUpload({ requestTarget, register, kinds, label = "Tag eller vælg billede" }: {
+export default function PhotoUpload({ requestTarget, register, kinds, label = "Tag eller vælg billede", offlineJobId }: {
+  /** Shift id: when set, photos that cannot be sent (no connection) are kept on the phone and sent later. */
+  offlineJobId?: string
   requestTarget: () => Promise<Target>
   register: (path: string, kind: string, caption: string) => Promise<{ ok: boolean; message?: string }>
   kinds?: { value: string; label: string }[]
@@ -45,13 +48,26 @@ export default function PhotoUpload({ requestTarget, register, kinds, label = "T
     setMessage("")
     try {
       const supabase = createClient()
+      let parked = 0
       for (const file of Array.from(files).slice(0, 8)) {
         const blob = await shrink(file)
-        const target = await requestTarget()
-        const { error } = await supabase.storage.from("org-photos").uploadToSignedUrl(target.path, target.token, blob, { contentType: "image/jpeg" })
-        if (error) throw new Error(error.message)
-        const res = await register(target.path, kind, caption)
-        if (!res.ok) throw new Error(res.message ?? "Billedet blev ikke gemt")
+        const park = async () => { await enqueue({ type: "photo", jobId: offlineJobId!, kind, caption, blob, at: new Date().toISOString() }); parked++ }
+        if (offlineJobId && navigator.onLine === false) { await park(); continue }
+        try {
+          const target = await requestTarget()
+          const { error } = await supabase.storage.from("org-photos").uploadToSignedUrl(target.path, target.token, blob, { contentType: "image/jpeg" })
+          if (error) throw new Error(error.message)
+          const res = await register(target.path, kind, caption)
+          if (!res.ok) throw new Error(res.message ?? "Billedet blev ikke gemt")
+        } catch (e) {
+          if (offlineJobId && looksOffline(e)) await park()
+          else throw e
+        }
+      }
+      if (parked) {
+        setCaption("")
+        setMessage(`Ingen forbindelse: ${parked} billede${parked === 1 ? "" : "r"} er gemt på telefonen og sendes, så snart der er net.`)
+        return
       }
       setCaption("")
       setMessage("Billedet er gemt.")

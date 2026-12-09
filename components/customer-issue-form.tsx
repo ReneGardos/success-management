@@ -10,7 +10,7 @@ import { createCustomerFeedback, customerUploadTarget, registerCustomerPhoto } f
 type Pick = { file: File; url: string }
 
 /** Customer writes a message and attaches photos in one go (camera or library). */
-export default function CustomerIssueForm({ locations, disabled }: { locations: { id: string; name: string }[]; disabled?: boolean }) {
+export default function CustomerIssueForm({ locations, disabled, report }: { locations: { id: string; name: string }[]; disabled?: boolean; report?: { id: string; label: string } }) {
   const router = useRouter()
   const camera = useRef<HTMLInputElement>(null)
   const library = useRef<HTMLInputElement>(null)
@@ -33,7 +33,7 @@ export default function CustomerIssueForm({ locations, disabled }: { locations: 
     if (text.trim().length < 2) return setErr("Skriv en kort besked om, hvad det drejer sig om.")
     setBusy("Sender…")
     try {
-      const made = await createCustomerFeedback(loc, text)
+      const made = await createCustomerFeedback(loc, text, report?.id)
       if (!made.ok || !made.id) throw new Error(made.message ?? "Beskeden blev ikke sendt.")
       const supabase = createClient()
       let failed = 0
@@ -59,7 +59,8 @@ export default function CustomerIssueForm({ locations, disabled }: { locations: 
   return (
     <div className="rv-form">
       <fieldset disabled={disabled || Boolean(busy)}>
-        {locations.length > 1 && <select value={loc} onChange={(e) => setLoc(e.target.value)} aria-label="Sted"><option value="">Vælg sted</option>{locations.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select>}
+        {report && <p className="pt-access" style={{ margin: 0 }}>Kommentar til rapporten fra {report.label}</p>}
+        {!report && locations.length > 1 && <select value={loc} onChange={(e) => setLoc(e.target.value)} aria-label="Sted"><option value="">Vælg sted</option>{locations.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select>}
         <textarea value={text} onChange={(e) => setText(e.target.value)} rows={5} placeholder="Beskriv hvad det drejer sig om – fx hvad der ikke er gjort ordentligt, eller noget vi skal være opmærksomme på." maxLength={2000} />
         {picks.length > 0 && (
           <div className="cif-files">

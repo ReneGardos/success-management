@@ -97,12 +97,13 @@ export default async function ShiftDetail({ params }: { params: Promise<{ id: st
           {checkedIn ? (
             <>
               <h2>Tjek ud</h2>
-              <CheckOutForm entryId={String(entry!.id)} />
+              <CheckOutForm entryId={String(entry!.id)} reportHref={`/medarbejder/rapport/${s.id}`} reportSent={submitted} />
             </>
           ) : canCheckIn ? (
             <>
               <h2>Tjek ind</h2>
-              <GeoStatus lat={loc?.lat ?? null} lng={loc?.lng ?? null} radius={loc?.radius_m ?? 200} address={addr} />
+              <GeoStatus lat={loc?.lat ?? null} lng={loc?.lng ?? null} radius={loc?.radius_m ?? 200} address={addr} required={Boolean(loc?.require_gps)} />
+              {loc?.require_gps && <p className="pt-muted" style={{ margin: 0 }}>På dette sted kræves det, at du står ved adressen, når du tjekker ind. Virker GPS ikke, så scan QR-skiltet.</p>}
               <SlideCheckIn jobId={s.id} />
             </>
           ) : anyOpen && !checkedOut && isToday ? (
@@ -201,7 +202,7 @@ export default async function ShiftDetail({ params }: { params: Promise<{ id: st
         <section className="pt-card">
           <h2><Camera className="size-4 inline" /> Billeder {photos.length > 0 && <small>{photos.length}</small>}</h2>
           <p className="pt-muted" style={{ marginTop: 0 }}>Tag et billede, hvis noget er i stykker, mangler eller er ud over det sædvanlige. Billeder kommer med i rapporten.</p>
-          {!p.preview && s.status !== "cancelled" && <PhotoUpload requestTarget={shiftUploadTarget.bind(null, s.id)} register={registerShiftPhoto.bind(null, s.id)} label="Tag billede" kinds={[{ value: "issue", label: "Problem" }, { value: "unusual", label: "Usædvanligt" }, { value: "before", label: "Før" }, { value: "after", label: "Efter" }]} />}
+          {!p.preview && s.status !== "cancelled" && <PhotoUpload requestTarget={shiftUploadTarget.bind(null, s.id)} register={registerShiftPhoto.bind(null, s.id)} offlineJobId={s.id} label="Tag billede" kinds={[{ value: "issue", label: "Problem" }, { value: "unusual", label: "Usædvanligt" }, { value: "before", label: "Før" }, { value: "after", label: "Efter" }]} />}
           {photos.length > 0 && (
             <div className="field-photos" style={{ marginTop: 12 }}>
               {photos.map((ph) => (

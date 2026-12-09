@@ -33,7 +33,7 @@ export async function submitCustomerFeedback(formData: FormData) {
 }
 
 /** Same as the form above, but returns the id so the page can upload photos to it right away (one step for the customer). */
-export async function createCustomerFeedback(locationId: string, text: string): Promise<{ ok: boolean; id?: string; message?: string }> {
+export async function createCustomerFeedback(locationId: string, text: string, reportId?: string): Promise<{ ok: boolean; id?: string; message?: string }> {
   const { org, user, ctx } = await requireRoleAction(["customer", "admin"])
   if (await getViewAs(ctx)) return { ok: false, message: "Visning er skrivebeskyttet." }
   const message = text.trim().slice(0, 2000)
@@ -50,8 +50,19 @@ export async function createCustomerFeedback(locationId: string, text: string): 
     locName = String(loc.name)
     customerId = String(loc.customer_id)
   }
+  // A comment on one specific cleaning report: it must be a visible report for one of the customer's own locations.
+  let repId: string | null = null
+  if (reportId && /^[0-9a-f-]{36}$/i.test(reportId)) {
+    const { data: rep } = await db.from("cleaning_reports").select("id, location_id, employee_id, location:locations(name, customer_id)").eq("org_id", org.id).eq("id", reportId).eq("status", "submitted").eq("customer_visible", true).maybeSingle()
+    const rl = rep?.location as unknown as { name: string; customer_id: string | null } | null
+    if (!rep || !rl?.customer_id || !customers.includes(String(rl.customer_id))) return { ok: false, message: "Rapporten findes ikke." }
+    repId = String(rep.id)
+    locId = (rep.location_id as string | null) ?? locId
+    locName = rl.name
+    customerId = String(rl.customer_id)
+  }
   const { data: profile } = await db.from("profiles").select("full_name").eq("id", user.id).maybeSingle()
-  const { data: fb, error } = await db.from("customer_feedback").insert({ org_id: org.id, location_id: locId, customer_id: customerId, author_user_id: user.id, author_name: profile?.full_name ?? user.email, message }).select("id").single()
+  const { data: fb, error } = await db.from("customer_feedback").insert({ org_id: org.id, location_id: locId, customer_id: customerId, report_id: repId, author_user_id: user.id, author_name: profile?.full_name ?? user.email, message }).select("id").single()
   if (error || !fb) return { ok: false, message: "Beskeden blev ikke sendt. Prøv igen." }
   if (mailConfigured()) await new Resend(process.env.RESEND_API_KEY).emails.send({ from: orgSender(org, "noreply"), to: [officeEmailFor(org)], subject: `Ny besked fra kundeportalen${locName ? ` – ${locName}` : ""}`, text: `${profile?.full_name ?? user.email} skrev:\n\n${message}\n\nSe besked og billeder: ${appUrl()}/admin/feedback` }).catch(() => {})
   await notifyAdmins(org, { kind: "feedback", title: `Ny kundebesked${locName ? ` · ${locName}` : ""}`, body: message.slice(0, 140), href: "/admin/feedback" })

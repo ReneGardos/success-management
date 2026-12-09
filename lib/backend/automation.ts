@@ -222,6 +222,7 @@ export async function runAutomation(org: Org, opts: { forceDigest?: boolean } = 
   const isoDay = ((new Date(`${today}T12:00:00Z`).getUTCDay() + 6) % 7) + 1
   const { data: dig } = await db.from("automation_runs").select("id").eq("org_id", org.id).eq("kind", "digest").gte("created_at", copenhagenToIso(today, "00:00")!).limit(1)
   if (opts.forceDigest || (s.weekly_digest && isoDay === s.digest_weekday && !dig?.length)) await step(() => weeklyDigest(org, logs, today))
+  await step(async () => { const { sweepOpenEntries } = await import("@/lib/backend/attendance"); const r = await sweepOpenEntries(org); if (r.closed) logs.push({ kind: "nudge", summary: `${r.closed} glemt${r.closed === 1 ? "" : "e"} check-ud lukket automatisk` }) })
   if (logs.length) await db.from("automation_runs").insert(logs.map((l) => ({ org_id: org.id, kind: l.kind, summary: l.summary.slice(0, 500), ref_id: l.ref_id ?? null })))
 
   return logs

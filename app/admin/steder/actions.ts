@@ -30,6 +30,7 @@ export async function saveLocation(formData: FormData) {
     contact_name: text(formData, "contact_name") || null,
     contact_phone: text(formData, "contact_phone") || null,
     access_notes: text(formData, "access_notes") || null,
+    require_gps: text(formData, "require_gps") === "on",
     door_code: text(formData, "door_code").slice(0, 60) || null,
     alarm_code: text(formData, "alarm_code").slice(0, 200) || null,
     key_info: text(formData, "key_info").slice(0, 500) || null,

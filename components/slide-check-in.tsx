@@ -4,6 +4,7 @@ import { useRef, useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
 import { ChevronsRight, Loader2 } from "lucide-react"
 import { checkIn } from "@/app/medarbejder/actions"
+import { clock, enqueue, looksOffline } from "@/lib/offline-queue"
 
 function position(): Promise<{ lat: number; lng: number; accuracy: number } | null> {
   return new Promise((resolve) => {
@@ -20,18 +21,33 @@ export default function SlideCheckIn({ jobId, label = "Skub for at tjekke ind" }
   const [drag, setDrag] = useState<number | null>(null)
   const [pending, start] = useTransition()
   const [msg, setMsg] = useState("")
+  const [queuedAt, setQueuedAt] = useState("")
   const max = () => (track.current ? track.current.clientWidth - 56 : 200)
 
   function fire() {
     setX(max())
     start(async () => {
+      const at = new Date().toISOString()
       setMsg("Finder din position…")
       const pos = await position()
-      const r = await checkIn(jobId, pos)
-      setMsg(r.message)
-      if (r.ok) { navigator.vibrate?.(40); router.refresh() } else setX(0)
+      const park = async () => {
+        await enqueue({ type: "checkin", jobId, pos, at })
+        navigator.vibrate?.(40)
+        setQueuedAt(at)
+        setMsg(`Ingen forbindelse. Dit check-in kl. ${clock(at)} er gemt på telefonen og sendes, så snart der er net.`)
+      }
+      try {
+        if (navigator.onLine === false) return await park()
+        const r = await checkIn(jobId, pos)
+        setMsg(r.message)
+        if (r.ok) { navigator.vibrate?.(40); router.refresh() } else setX(0)
+      } catch (e) {
+        if (looksOffline(e)) await park().catch(() => { setMsg("Kunne ikke tjekke ind. Prøv igen."); setX(0) })
+        else { setMsg("Kunne ikke tjekke ind. Prøv igen."); setX(0) }
+      }
     })
   }
+  if (queuedAt) return <div className="slide-wrap"><p className="geo is-far"><span><strong>Check-in kl. {clock(queuedAt)} venter på net</strong><small>Det er gemt på telefonen og sendes automatisk. Du kan gå i gang.</small></span></p></div>
   return (
     <div className="slide-wrap">
       <div ref={track} className={`slide${pending ? " is-busy" : ""}`} style={{ ["--x" as string]: `${x}px` }}>
