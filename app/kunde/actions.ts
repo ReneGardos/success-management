@@ -144,3 +144,28 @@ export async function requestVisitChange(formData: FormData) {
   await notifyAdmins(org, { kind: "shift", title: kind === "skip" ? `Kunde vil springe besøg over (${loc.name})` : `Kunde vil flytte besøg (${loc.name})`, body: kind === "skip" ? `${when}${note ? ` · ${note}` : ""}` : `${when} → ${wish}${wishTime ? ` kl. ${wishTime}` : ""}${note ? ` · ${note}` : ""}`, href: "/admin/besoeg" })
   redirect("/kunde/besoeg?sendt=1")
 }
+
+/** "Besked til rengøringen": a note for one upcoming visit, shown to the cleaners on the shift. Empty text removes it. */
+export async function saveVisitNote(formData: FormData) {
+  const { org, user, ctx } = await requireRoleAction(["customer", "admin"])
+  if (await getViewAs(ctx)) redirect("/kunde/besoeg")
+  const jobId = String(formData.get("job_id") ?? "")
+  const back = String(formData.get("back") ?? "")
+  const to = back.startsWith("/kunde/besoeg") && !back.includes("//") ? back : "/kunde/besoeg"
+  const sep = to.includes("?") ? "&" : "?"
+  const note = String(formData.get("customer_note") ?? "").trim().slice(0, 600)
+  if (!/^[0-9a-f-]{36}$/i.test(jobId)) redirect(to)
+  const db = createAdminClient()
+  const customers = await customerIdsFor(org.id, user.id, user.email)
+  const { data: job } = await db.from("jobs").select("id, scheduled_start, status, customer_note, location:locations(name, customer_id)").eq("org_id", org.id).eq("id", jobId).maybeSingle()
+  const loc = job?.location as unknown as { name: string; customer_id: string | null } | null
+  if (!job || !loc?.customer_id || !customers.includes(String(loc.customer_id)) || job.status === "cancelled" || job.status === "completed") redirect(to)
+  await db.from("jobs").update({ customer_note: note || null, customer_note_at: note ? new Date().toISOString() : null }).eq("org_id", org.id).eq("id", jobId)
+  if (note && note !== job!.customer_note) {
+    const when = job!.scheduled_start ? new Date(job!.scheduled_start).toLocaleDateString("da-DK", { timeZone: "Europe/Copenhagen", weekday: "short", day: "numeric", month: "short" }) : ""
+    const { data: crew } = await db.from("job_assignments").select("employee_id").eq("org_id", org.id).eq("job_id", jobId)
+    await notifyUsers(org, (crew ?? []).map((c) => String(c.employee_id)), { kind: "shift", title: `Besked fra kunden · ${loc!.name}`, body: `${when}: ${note.slice(0, 200)}`, href: `/medarbejder/vagt/${jobId}` })
+    await notifyAdmins(org, { kind: "shift", title: `Kunden har en besked til besøget · ${loc!.name}`, body: `${when}: ${note.slice(0, 200)}`, href: `/admin/vagtplan?vagt=${jobId}&dato=${String(job!.scheduled_start).slice(0, 10)}` })
+  }
+  redirect(`${to}${sep}besked=1`)
+}

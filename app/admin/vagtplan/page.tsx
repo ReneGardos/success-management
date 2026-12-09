@@ -198,6 +198,7 @@ export default async function ShiftPlanPage({ searchParams }: { searchParams: Pr
             <input type="hidden" name="back" value={base} />
             {shiftAddress(selected) && <p className="admin-inline-form"><MapPin className="size-4" aria-hidden="true" /> <a href={mapsLink(shiftAddress(selected))} target="_blank" rel="noreferrer">{shiftAddress(selected)}</a></p>}
             {selected.employee_note && <p className="admin-job-notes is-employee">Medarbejderens note: {selected.employee_note}</p>}
+            {selected.customer_note && <p className="admin-job-notes is-employee">Kundens besked til besøget: {selected.customer_note}</p>}
             <div className="admin-form-grid">
               <label className="span-2">Titel<input name="title" defaultValue={selected.title ?? ""} /></label>
               <label>Dato<input name="date" type="date" defaultValue={selected.scheduled_start ? dayKey(selected.scheduled_start) : ""} /></label>

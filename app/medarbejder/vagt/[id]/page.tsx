@@ -162,9 +162,10 @@ export default async function ShiftDetail({ params }: { params: Promise<{ id: st
         </section>
       )}
 
-      {trusted && ((complaints ?? []).length > 0 || (stock ?? []).length > 0 || last?.note || (lastMissed ?? []).length > 0) && (
+      {trusted && (Boolean(s.customer_note) || (complaints ?? []).length > 0 || (stock ?? []).length > 0 || last?.note || (lastMissed ?? []).length > 0) && (
         <section className="pt-card pt-warn sd-info">
           <h2><MessageSquareWarning className="size-4 inline" /> Vær opmærksom på</h2>
+          {s.customer_note && <div className="sd-heads"><strong>Kundens besked til dette besøg:</strong><p>{s.customer_note}</p></div>}
           {(complaints ?? []).map((c) => (
             <div key={c.id} className="sd-heads">
               <strong>Kunden har skrevet {new Date(c.created_at).toLocaleDateString("da-DK", { timeZone: "Europe/Copenhagen", day: "numeric", month: "short" })}:</strong>

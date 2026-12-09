@@ -15,6 +15,7 @@ export type Shift = {
   series_id: string | null
   location_id: string | null
   employee_note: string | null
+  customer_note?: string | null
   location: Location | null
   employeeIds: string[]
 }
