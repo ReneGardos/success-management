@@ -8,8 +8,6 @@ import ShiftCard from "@/components/shift-card"
 import CalendarSubscribe from "@/components/calendar-subscribe"
 import { TakeOver } from "@/components/handover-actions"
 import { calendarFeed } from "@/lib/backend/calendar"
-import { computePayroll, loadEmployeePay, loadEntries, loadPayrollSettings, type PayLine } from "@/lib/backend/payroll"
-import { kr } from "@/lib/backend/quotes"
 import MonthCalendar, { monthGrid, validMonth, type DayMarks } from "@/components/month-calendar"
 
 export const dynamic = "force-dynamic"
@@ -48,26 +46,16 @@ export default async function EmployeeShifts({ searchParams }: { searchParams: P
   let dayOpen: Shift[] = []
   let monthCount = 0
   let monthHours = 0
-  let earned: PayLine | undefined
-  let earnedDay: PayLine | undefined
   let remainingHours = 0
   if (vis === "kalender") {
     const gFrom = copenhagenToIso(grid.start, "00:00")!
     const gTo = copenhagenToIso(grid.end, "00:00")!
     const nowIso = new Date().toISOString()
-    const nextMonth = (() => { const d = new Date(`${month}-01T12:00:00Z`); d.setUTCMonth(d.getUTCMonth() + 1); return d.toISOString().slice(0, 10) })()
-    const [mineCal, openCal, offeredCal, settings, pay, monthEntries] = await Promise.all([
+    const [mineCal, openCal, offeredCal] = await Promise.all([
       loadShifts(org.id, gFrom, gTo, { onlyIds: myIds }),
       loadShifts(org.id, nowIso > gFrom ? nowIso : gFrom, gTo, { onlyOpen: true }),
       offeredByOthers.size ? loadShifts(org.id, nowIso > gFrom ? nowIso : gFrom, gTo, { onlyIds: [...offeredByOthers.keys()] }) : Promise.resolve({ shifts: [] as Shift[] }),
-      loadPayrollSettings(org.id),
-      loadEmployeePay(org.id),
-      loadEntries(org.id, copenhagenToIso(`${month}-01`, "00:00")!, copenhagenToIso(nextMonth, "00:00")!),
     ])
-    // Earned so far this month (estimate before tax, same rules as payroll) and for the tapped day.
-    const worked = monthEntries.filter((e) => e.employee_id === userId && e.check_out_at)
-    earned = computePayroll(worked, settings, pay)[0]
-    earnedDay = computePayroll(worked.filter((e) => dayKey(e.check_in_at) === sel), settings, pay)[0]
     const mineList = mineCal.shifts.filter((s) => s.scheduled_start)
     const openList = [...offeredCal.shifts.filter((s) => s.scheduled_start && !s.employeeIds.includes(userId)), ...openCal.shifts.filter((s) => s.scheduled_start && !s.employeeIds.includes(userId) && s.employeeIds.length < s.max_staff && !offeredByOthers.has(s.id))]
     const mark = (d: string) => (marks[d] ??= { dots: [] })
@@ -100,16 +88,10 @@ export default async function EmployeeShifts({ searchParams }: { searchParams: P
         <>
           <section className="pt-card">
             <MonthCalendar month={month} today={today} selected={sel} marks={marks} href={calHref} legend={[{ cls: "", label: "Min vagt" }, { cls: "is-done", label: "Udført" }, { cls: "is-open", label: "Ledig vagt" }]} />
-            <p className="mc-pay" style={{ margin: "10px 0 0" }}>
-              <span>Arbejdet: <strong>{(earned?.hours ?? 0).toLocaleString("da-DK", { maximumFractionDigits: 1 })} t</strong></span>
-              <span>Optjent: <strong>{earned ? kr(earned.gross).replace(/,\d\d kr\.$/, " kr.") : "0 kr."}</strong> før skat</span>
-              <span>Planlagt resten af måneden: <strong>{Math.round(remainingHours * 10) / 10} t</strong></span>
-              <Link href="/medarbejder/timer" className="pt-link">Se timer</Link>
-            </p>
+            <p className="mc-pay" style={{ margin: "10px 0 0" }}><span>Planlagt resten af måneden: <strong>{Math.round(remainingHours * 10) / 10} t</strong></span></p>
           </section>
           <section className="pt-section" id="dag">
             <h2 style={{ textTransform: "capitalize" }}>{new Date(`${sel}T12:00:00Z`).toLocaleDateString("da-DK", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" })}{off(sel) ? <span className="pt-pill s-cancelled" style={{ marginLeft: 8 }}>Fravær</span> : null}</h2>
-            {earnedDay && <p className="mc-pay">Arbejdet denne dag: <strong>{earnedDay.hours.toLocaleString("da-DK", { maximumFractionDigits: 2 })} t</strong> · ca. <strong>{kr(earnedDay.gross).replace(/,\d\d kr\.$/, " kr.")}</strong> før skat{earnedDay.km ? ` · ${Math.round(earnedDay.km)} km` : ""}</p>}
             <div className="pt-pairs">
               {dayMine.map((s) => <ShiftCard key={s.id} shift={s} href={`/medarbejder/vagt/${s.id}`}>{offeredByMe.has(s.id) && <span className="pt-pill a-pending">Sat til overtagelse</span>}</ShiftCard>)}
               {dayOpen.map((s) => (
