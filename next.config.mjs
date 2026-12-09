@@ -10,7 +10,7 @@ const nextConfig = {
     serverActions: { bodySizeLimit: "3mb" },
   },
   turbopack: { root: __dirname },
-  typescript: { ignoreBuildErrors: true },
+  typescript: { ignoreBuildErrors: false },
   async headers() {
     return [
       { source: "/(.*)", headers: [{ key: "X-Frame-Options", value: "SAMEORIGIN" }] },
