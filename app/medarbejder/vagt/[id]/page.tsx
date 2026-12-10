@@ -187,7 +187,7 @@ export default async function ShiftDetail({ params }: { params: Promise<{ id: st
             <div key={c.id} className="sd-heads">
               <strong>Kunden har skrevet {new Date(c.created_at).toLocaleDateString("da-DK", { timeZone: "Europe/Copenhagen", day: "numeric", month: "short" })}:</strong>
               <p>{c.message}</p>
-              <span className="sd-thumbs">{(complaintPhotos ?? []).filter((ph) => ph.feedback_id === c.id && complaintUrls.get(String(ph.path))).map((ph) => <a key={ph.id} href={complaintUrls.get(String(ph.path))} target="_blank" rel="noreferrer">{/* eslint-disable-next-line @next/next/no-img-element */}<img src={complaintUrls.get(String(ph.path))} alt="Billede fra kunden" loading="lazy" /></a>)}</span>
+              <span className="sd-thumbs">{(complaintPhotos ?? []).filter((ph) => ph.feedback_id === c.id && complaintUrls.get(String(ph.path))).map((ph) => <a key={ph.id} href={complaintUrls.get(String(ph.path)) ?? undefined} target="_blank" rel="noreferrer">{/* eslint-disable-next-line @next/next/no-img-element */}<img src={complaintUrls.get(String(ph.path)) ?? undefined} alt="Billede fra kunden" loading="lazy" /></a>)}</span>
             </div>
           ))}
           {(stock ?? []).length > 0 && <p className="pt-row"><PackageOpen className="size-4" /> Mangler på stedet: {(stock ?? []).map((x) => `${(x.product as unknown as { name: string } | null)?.name ?? "?"}${x.status === "low" ? " (snart tom)" : ""}`).join(", ")}</p>}

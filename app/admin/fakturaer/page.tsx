@@ -22,7 +22,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
     db.from("invoices").select("id, invoice_number, credit_of, status, title, recipient_company, recipient_name, total, issue_date, due_date, paid_at, sent_at").eq("org_id", org.id).order("created_at", { ascending: false }).limit(1000),
     db.from("customers").select("id, name, company").eq("org_id", org.id).order("name").limit(500),
   ])
-  const all = ((data ?? []) as Row[]).map((r) => ({ ...r, total: Number(r.total), shown: displayStatus(r) }))
+  const all = ((data ?? []) as Row[]).map((r) => ({ ...r, total: Number(r.total), shown: displayStatus(r as unknown as Parameters<typeof displayStatus>[0]) }))
   const rows = vis === "alle" ? all : all.filter((r) => r.shown === vis || (vis === "sent" && r.shown === "overdue"))
   const outstanding = all.filter((r) => r.status === "sent").reduce((s, r) => s + r.total, 0)
   const overdue = all.filter((r) => r.shown === "overdue")

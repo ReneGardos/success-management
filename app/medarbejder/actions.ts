@@ -257,7 +257,7 @@ export async function revealCodes(jobId: string): Promise<{ ok: boolean; door?: 
   const { data: job } = await db.from("jobs").select("id, location:locations(id, door_code, alarm_code)").eq("org_id", org.id).eq("id", jobId).maybeSingle()
   const loc = job?.location as unknown as { id: string; door_code: string | null; alarm_code: string | null } | null
   if (!job || !loc) return { ok: false, message: "Vagten har ikke et sted." }
-  if (ctx.role !== "admin") {
+  if (ctx.orgRole !== "admin" && ctx.orgRole !== "owner") {
     try { await assertAssigned(org.id, jobId, user.id) } catch { return { ok: false, message: "Koden vises kun for dem, der er på vagten." } }
   }
   const { getViewAs } = await import("@/lib/view-as")
