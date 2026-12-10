@@ -107,11 +107,14 @@
 .portal-empty { margin: 0; color: #6B7280; }
 
 /* Admin preview banner ("Se som") */
-.viewas-bar { position: sticky; top: 0; z-index: 2000; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 16px; background: #111827; color: #fff; font: 500 .9rem var(--font-inter), system-ui, sans-serif; }
-.viewas-bar strong { font-weight: 700; }
-.viewas-bar a { color: #fff; text-decoration: underline; margin-left: auto; }
-.viewas-bar a + a { margin-left: 0; }
-.viewas-stop { background: var(--pt-card, #fff); color: var(--pt-text, #111827) !important; text-decoration: none !important; border-radius: 8px; padding: 4px 12px; font-weight: 700; }
+.viewas-bar { position: relative; z-index: 40; display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: #101828; color: #fff; font: 500 .88rem var(--font-inter), system-ui, sans-serif; }
+.viewas-bar.is-test { background: #FEC84B; color: #4E1D09; }
+.viewas-text { display: grid; min-width: 0; flex: 1; line-height: 1.2; }
+.viewas-text strong { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.viewas-text small { font-size: .76rem; opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.viewas-bar a { flex: none; color: inherit; text-decoration: none; font-weight: 700; padding: 6px 10px; border-radius: 8px; border: 1px solid currentColor; }
+.viewas-bar .viewas-stop { background: #fff; color: #101828; border-color: #fff; }
+.viewas-bar.is-test .viewas-stop { background: #4E1D09; color: #fff; border-color: #4E1D09; }
 .viewas-readonly button[type=submit], .viewas-readonly .field-actions, .viewas-readonly .photo-up, .viewas-readonly form button { pointer-events: none; opacity: .45; }
 
 /* ---------- Portals: employee office + customer office ---------- */
@@ -611,7 +614,7 @@ a.pt-row { color: var(--primary); font-weight: 600; }
 .pt-top-actions a:hover, .pt-top-actions button:hover { color: var(--pt-text); }
 .pt-brand img { background: transparent; padding: 0; }
 .pt-brand small { color: var(--pt-muted); opacity: 1; }
-.pt-nav { top: 55px; }
+@media (min-width: 761px) { .pt-nav { top: 55px; } }
 .hero { color: var(--pt-text); background: var(--pt-card, #fff); border: 1px solid var(--pt-line); border-top: 4px solid var(--primary); border-radius: 16px; box-shadow: 0 1px 2px rgba(16, 24, 40, .04), 0 1px 3px rgba(16, 24, 40, .06); }
 .hero p { color: var(--pt-muted); opacity: 1; }
 .hero .hero-sub { color: var(--pt-text2, #344054); opacity: 1; }
@@ -658,3 +661,59 @@ a.pt-row { color: var(--primary); font-weight: 600; }
 .mc-pay { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: .88rem; color: var(--pt-text2, #344054); }
 .mc-pay strong { font-variant-numeric: tabular-nums; }
 .mc-off-swatch { display: inline-block; width: 14px; height: 10px; border-radius: 3px; background: repeating-linear-gradient(135deg, #D0D5DD, #D0D5DD 3px, transparent 3px, transparent 6px); border: 1px solid #D0D5DD; }
+
+/* ===================== Portal design 2 (10-12-2026) =====================
+   Same light look as admin, more app-like: clear header, soft tinted hero,
+   round icon tiles, floating bottom bar on phones. CSS only. */
+.pt { background: #F5F6F8; }
+.pt-top { background: #fff; border-bottom: 1px solid #EAECF0; padding-top: max(10px, env(safe-area-inset-top)); }
+.pt-brand img { height: 32px; border-radius: 8px; }
+.pt-brand strong { font-size: 1rem; letter-spacing: -.01em; }
+.pt-mark { background: var(--primary); color: #fff; border-radius: 10px; }
+
+.pt-page { gap: 14px; padding-top: 16px; }
+.pt-card, .pt-kpis > div, .pt-quick a, .tl-card, .wk a { border-color: #EAECF0; box-shadow: 0 1px 2px rgba(16, 24, 40, .05); }
+.pt-card { border-radius: 18px; padding: 18px; }
+.pt-card h2 { display: flex; align-items: center; gap: 8px; font-size: 1.05rem; }
+.pt-card h2 svg { color: var(--primary); }
+
+/* Hero: soft tint of the company colour, never dark */
+.hero { background: linear-gradient(160deg, color-mix(in srgb, var(--primary) 9%, #fff), #fff 70%); border: 1px solid color-mix(in srgb, var(--primary) 18%, #EAECF0); border-top-width: 1px; border-radius: 20px; padding: 20px; gap: 12px; box-shadow: 0 1px 3px rgba(16, 24, 40, .06); }
+.hero p { color: var(--primary); font-weight: 700; font-size: .82rem; letter-spacing: .02em; }
+.hero h1 { color: #101828; font-size: clamp(1.45rem, 5.5vw, 1.9rem); }
+.hero .hero-sub { color: #475467; }
+.hero .hero-big { color: var(--primary); }
+.hero-chip { background: #DCFAE6; color: #067647; }
+.hero .field-btn { background: #fff; border-color: #D0D5DD; }
+.hero .field-btn-primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+
+/* Quick tiles: round tinted icon + label */
+.pt-quick { gap: 10px; }
+.pt-quick a { min-height: 92px; border-radius: 18px; padding: 14px; align-content: space-between; font-weight: 650; font-size: .92rem; }
+.pt-quick a svg { width: 40px; height: 40px; padding: 9px; border-radius: 12px; background: color-mix(in srgb, var(--primary) 10%, #fff); color: var(--primary); box-sizing: border-box; }
+.pt-quick a b { position: absolute; top: 10px; right: 10px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px; background: #F04438; color: #fff; font-size: .74rem; display: grid; place-items: center; }
+
+/* Week strip and timeline */
+.wk a { border-radius: 16px; }
+.wk a[aria-current="page"] { box-shadow: 0 4px 10px color-mix(in srgb, var(--primary) 30%, transparent); }
+.tl-card { border-radius: 18px; border-left-width: 5px; }
+
+/* Empty states get room and a hint instead of a near-blank page */
+.pt-empty { display: block; padding: 18px; border: 1.5px dashed #D0D5DD; border-radius: 16px; background: #fff; text-align: center; }
+.pt-mini li.pt-empty { display: block; border-bottom: 1.5px dashed #D0D5DD; }
+
+/* Phones: floating bottom bar with an active pill */
+@media (max-width: 760px) {
+  .pt-nav { top: auto !important; left: 10px; right: 10px; bottom: calc(8px + env(safe-area-inset-bottom)); padding: 6px; border: 1px solid #EAECF0; border-radius: 20px; background: rgba(255, 255, 255, .96); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); box-shadow: 0 8px 24px rgba(16, 24, 40, .14); }
+  .pt-nav a, .pt-nav-more { border-radius: 14px; font-weight: 650; }
+  .pt-nav a[aria-current="page"], .pt-nav-more[aria-current="page"] { background: color-mix(in srgb, var(--primary) 12%, #fff); color: var(--primary); }
+  .pt-nav b, .pt-nav-more b { background: #F04438; color: #fff; }
+  .pt-body { padding-bottom: calc(100px + env(safe-area-inset-bottom)); }
+  .oq { bottom: calc(92px + env(safe-area-inset-bottom)); }
+}
+.pt-theme-dark.pt { background: #0B1016; }
+.pt-theme-dark .pt-top, .pt-theme-dark .pt-empty { background: var(--pt-card); border-color: var(--pt-line); }
+.pt-theme-dark .hero { background: var(--pt-card); border-color: var(--pt-line); }
+.pt-theme-dark .hero h1 { color: var(--pt-text); }
+.pt-theme-dark .hero .field-btn { background: var(--pt-soft); }
+@media (max-width: 760px) { .pt-theme-dark .pt-nav { background: rgba(21, 27, 35, .96); border-color: var(--pt-line); } }

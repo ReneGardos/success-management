@@ -570,3 +570,19 @@ a.crm-kpi:hover { border-color: color-mix(in srgb, var(--adm-primary) 35%, var(-
 .at-open li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .at-open li.is-late > span { color: #B42318; font-weight: 650; }
 .at-open form { margin: 0; }
+
+/* "Se som": mode box and person list */
+.vs-mode { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border-radius: 14px; border: 1px solid #D0D5DD; background: #F9FAFB; margin-bottom: 16px; }
+.vs-mode.is-test { border-color: #FEC84B; background: #FFFAEB; color: #7A2E0E; }
+.vs-mode svg { flex: none; margin-top: 2px; }
+.vs-mode p { margin: 4px 0 0; font-size: .9rem; line-height: 1.4; }
+.vs-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.vs-list li { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--crm-line, #E6E8EC); }
+.vs-list li:last-child { border-bottom: 0; }
+.vs-list li.has-today .vs-av { box-shadow: 0 0 0 3px #ABEFC6; }
+.vs-av { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: .85rem; background: #EEF4FF; color: #3538CD; }
+.vs-av.is-cust { border-radius: 12px; background: #F4F3FF; color: #5925DC; }
+.vs-who { display: grid; min-width: 0; flex: 1; }
+.vs-who strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vs-who small { color: var(--crm-muted, #667085); font-size: .82rem; }
+.vs-list .crm-btn { flex: none; white-space: nowrap; }
