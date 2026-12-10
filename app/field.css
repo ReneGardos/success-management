@@ -657,3 +657,4 @@ a.pt-row { color: var(--primary); font-weight: 600; }
 .ho-pick select { min-height: 48px; border-radius: 12px; border: 1px solid var(--pt-bd, #D0D5DD); padding: 0 12px; font-size: 1rem; background: var(--pt-card, #fff); color: inherit; }
 .mc-pay { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: .88rem; color: var(--pt-text2, #344054); }
 .mc-pay strong { font-variant-numeric: tabular-nums; }
+.mc-off-swatch { display: inline-block; width: 14px; height: 10px; border-radius: 3px; background: repeating-linear-gradient(135deg, #D0D5DD, #D0D5DD 3px, transparent 3px, transparent 6px); border: 1px solid #D0D5DD; }

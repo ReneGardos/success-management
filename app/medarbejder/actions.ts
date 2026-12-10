@@ -248,3 +248,41 @@ export async function declineOffer(handoverId: string) {
   refresh()
   return { ok: true, message: "Tak for svaret. Din kollega har fået besked." }
 }
+
+/** Door and alarm codes are only sent to the phone when the employee taps "Vis kode", and every view is logged. */
+export async function revealCodes(jobId: string): Promise<{ ok: boolean; door?: string | null; alarm?: string | null; message?: string }> {
+  const { user, org, ctx } = await requireRoleAction(["employee", "admin"])
+  if (!/^[0-9a-f-]{36}$/i.test(jobId)) return { ok: false, message: "Vagten findes ikke." }
+  const db = createAdminClient()
+  const { data: job } = await db.from("jobs").select("id, location:locations(id, door_code, alarm_code)").eq("org_id", org.id).eq("id", jobId).maybeSingle()
+  const loc = job?.location as unknown as { id: string; door_code: string | null; alarm_code: string | null } | null
+  if (!job || !loc) return { ok: false, message: "Vagten har ikke et sted." }
+  if (ctx.role !== "admin") {
+    try { await assertAssigned(org.id, jobId, user.id) } catch { return { ok: false, message: "Koden vises kun for dem, der er på vagten." } }
+  }
+  const { getViewAs } = await import("@/lib/view-as")
+  if (!(await getViewAs(ctx))) await db.from("code_views").insert({ org_id: org.id, location_id: loc.id, job_id: jobId, user_id: user.id })
+  return { ok: true, door: loc.door_code, alarm: loc.alarm_code }
+}
+
+/** "Jeg er på vej": the customer gets a notification that the cleaners are coming. Once per visit. */
+export async function onMyWay(jobId: string) {
+  const { user, org, ctx } = await requireRoleAction(["employee", "admin"])
+  const { getViewAs } = await import("@/lib/view-as")
+  if (await getViewAs(ctx)) return { ok: false, message: "Visning er skrivebeskyttet." }
+  try { await assertAssigned(org.id, jobId, user.id) } catch { return { ok: false, message: "Vagten er ikke din." } }
+  const db = createAdminClient()
+  const { data: job } = await db.from("jobs").select("id, status, scheduled_start, on_way_at, location:locations(name, customer_id)").eq("org_id", org.id).eq("id", jobId).maybeSingle()
+  if (!job?.scheduled_start || job.status !== "scheduled") return { ok: false, message: "Vagten er allerede i gang eller afsluttet." }
+  const start = new Date(job.scheduled_start).getTime()
+  if (Math.abs(start - Date.now()) > 4 * 3600000) return { ok: false, message: "Du kan sende “på vej” op til 4 timer før start." }
+  if (job.on_way_at) return { ok: true, message: "Kunden har allerede fået besked." }
+  const { data: hit } = await db.from("jobs").update({ on_way_at: new Date().toISOString(), on_way_by: user.id }).eq("org_id", org.id).eq("id", jobId).is("on_way_at", null).select("id")
+  if (!hit?.length) return { ok: true, message: "Kunden har allerede fået besked." }
+  const loc = job.location as unknown as { name: string; customer_id: string | null } | null
+  const { data: me } = await db.from("profiles").select("full_name").eq("id", user.id).maybeSingle()
+  const first = me?.full_name?.split(" ")[0] ?? "Rengøringen"
+  await notifyCustomer(org, loc?.customer_id, { kind: "visit", title: `${first} er på vej`, body: `${loc?.name ?? "Besøget"} · planlagt kl. ${new Date(start).toLocaleTimeString("da-DK", { timeZone: "Europe/Copenhagen", hour: "2-digit", minute: "2-digit" })}`, href: "/kunde/besoeg" })
+  refresh()
+  return { ok: true, message: "Kunden har fået besked om, at du er på vej." }
+}

@@ -1,10 +1,10 @@
 import { createAdminClient } from "@/lib/supabase/admin"
 import { mondayOf } from "@/lib/time"
 
-export type PayrollSettings = { default_wage: number; evening_start: number; evening_end: number; evening_supplement: number; weekend_supplement: number; overtime_after_hours: number; overtime_pct: number; km_rate: number; labor_overhead_pct: number }
-export const defaultPayroll: PayrollSettings = { default_wage: 165, evening_start: 18, evening_end: 6, evening_supplement: 25, weekend_supplement: 45, overtime_after_hours: 37, overtime_pct: 50, km_rate: 3.79, labor_overhead_pct: 25 }
+export type PayrollSettings = { default_wage: number; evening_start: number; evening_end: number; evening_supplement: number; weekend_supplement: number; overtime_after_hours: number; overtime_pct: number; km_rate: number; labor_overhead_pct: number; early_checkin_min: number }
+export const defaultPayroll: PayrollSettings = { default_wage: 165, evening_start: 18, evening_end: 6, evening_supplement: 25, weekend_supplement: 45, overtime_after_hours: 37, overtime_pct: 50, km_rate: 3.79, labor_overhead_pct: 25, early_checkin_min: 15 }
 export type EmployeePay = { employee_id: string; hourly_wage: number | null; weekly_hours: number | null; payroll_no: string | null }
-export type Entry = { id: string; employee_id: string; job_id: string | null; check_in_at: string; check_out_at: string | null; km: number; break_min: number; approved_at: string | null }
+export type Entry = { id: string; employee_id: string; job_id: string | null; check_in_at: string; check_out_at: string | null; km: number; break_min: number; approved_at: string | null; raw_check_in_at?: string }
 export type PayLine = { employee_id: string; hours: number; evening: number; weekend: number; overtime: number; km: number; wage: number; base: number; supplements: number; overtimePay: number; kmPay: number; gross: number; cost: number; entries: number; unapproved: number }
 
 export async function loadPayrollSettings(orgId: string): Promise<PayrollSettings> {
@@ -72,9 +72,23 @@ export function computePayroll(entries: Entry[], s: PayrollSettings, pay: Map<st
   return out.sort((a, b) => b.hours - a.hours)
 }
 
+/**
+ * Time entries for payroll. Paid time starts no earlier than `early_checkin_min` minutes before the
+ * planned start of the shift (checking in hours early does not count). The real time is kept in raw_check_in_at.
+ */
 export async function loadEntries(orgId: string, fromIso: string, toIso: string) {
-  const { data } = await createAdminClient().from("time_entries").select("id, employee_id, job_id, check_in_at, check_out_at, km, break_min, approved_at").eq("org_id", orgId).gte("check_in_at", fromIso).lt("check_in_at", toIso).order("check_in_at").limit(10000)
-  return ((data ?? []) as Entry[]).map((e) => ({ ...e, km: Number(e.km ?? 0), break_min: Number(e.break_min ?? 0) }))
+  const [{ data }, settings] = await Promise.all([
+    createAdminClient().from("time_entries").select("id, employee_id, job_id, check_in_at, check_out_at, km, break_min, approved_at, job:jobs(scheduled_start)").eq("org_id", orgId).gte("check_in_at", fromIso).lt("check_in_at", toIso).order("check_in_at").limit(10000),
+    loadPayrollSettings(orgId),
+  ])
+  const early = Math.max(0, Number(settings.early_checkin_min ?? 15)) * 60000
+  return ((data ?? []) as unknown as (Entry & { job: { scheduled_start: string | null } | null })[]).map(({ job, ...e }) => {
+    const planned = job?.scheduled_start ? new Date(job.scheduled_start).getTime() : null
+    const earliest = planned !== null ? planned - early : null
+    const inAt = new Date(e.check_in_at).getTime()
+    const paidIn = earliest !== null && inAt < earliest ? new Date(Math.min(earliest, e.check_out_at ? new Date(e.check_out_at).getTime() : earliest)).toISOString() : e.check_in_at
+    return { ...e, check_in_at: paidIn, raw_check_in_at: e.check_in_at, km: Number(e.km ?? 0), break_min: Number(e.break_min ?? 0) }
+  })
 }
 
 export const hrs = (h: number) => `${(Math.round(h * 100) / 100).toLocaleString("da-DK", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`

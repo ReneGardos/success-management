@@ -88,6 +88,7 @@ export default async function EmployeeShifts({ searchParams }: { searchParams: P
         <>
           <section className="pt-card">
             <MonthCalendar month={month} today={today} selected={sel} marks={marks} href={calHref} legend={[{ cls: "", label: "Min vagt" }, { cls: "is-done", label: "Udført" }, { cls: "is-open", label: "Ledig vagt" }]} />
+            <p className="mc-legend" style={{ margin: "6px 0 0" }}><span><i className="mc-off-swatch" /> Fravær / ferie</span></p>
             <p className="mc-pay" style={{ margin: "10px 0 0" }}><span>Planlagt resten af måneden: <strong>{Math.round(remainingHours * 10) / 10} t</strong></span></p>
           </section>
           <section className="pt-section" id="dag">
@@ -101,6 +102,7 @@ export default async function EmployeeShifts({ searchParams }: { searchParams: P
               ))}
             </div>
             {!dayMine.length && !dayOpen.length && <p className="pt-empty">Ingen vagter denne dag. Tryk på en dag med en prik for at se vagten.</p>}
+            {sel >= today && !off(sel) && !preview && <p style={{ marginTop: 10 }}><Link href={`/medarbejder/fravaer?fra=${sel}`} className="pt-link">Meld fravær eller ferie fra denne dag</Link></p>}
           </section>
         </>
       )}

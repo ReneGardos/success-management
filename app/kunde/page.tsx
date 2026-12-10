@@ -25,7 +25,7 @@ export default async function CustomerOverview() {
   const locs = locIds.length ? locIds : ["00000000-0000-0000-0000-000000000000"]
   const since = new Date(Date.now() - 90 * 86400000).toISOString()
   const [{ data: upcoming }, { data: reports }, { data: invoices }, { data: quotes }, { data: liveJobs }, unread] = await Promise.all([
-    db.from("jobs").select("id, title, scheduled_start, scheduled_end, status, location:locations(name)").eq("org_id", org.id).in("location_id", locs).neq("status", "cancelled").gte("scheduled_start", new Date().toISOString()).order("scheduled_start").limit(5),
+    db.from("jobs").select("id, title, scheduled_start, scheduled_end, status, on_way_at, location:locations(name)").eq("org_id", org.id).in("location_id", locs).neq("status", "cancelled").gte("scheduled_start", new Date(Date.now() - 2 * 3600000).toISOString()).order("scheduled_start").limit(5),
     db.from("cleaning_reports").select("id, public_token, created_at, employee_id, customer_rating, location:locations(name)").eq("org_id", org.id).in("location_id", locs).eq("status", "submitted").eq("customer_visible", true).gte("created_at", since).order("created_at", { ascending: false }).limit(40),
     db.from("invoices").select("id, invoice_number, total, status, due_date, issue_date, public_token, sent_at, paid_at").eq("org_id", org.id).neq("status", "draft").in("customer_id", ids).order("issue_date", { ascending: false }).limit(10),
     db.from("quotes").select("id, quote_number, title, status, public_token, sent_at").eq("org_id", org.id).in("status", ["sent", "accepted"]).in("customer_id", ids).order("created_at", { ascending: false }).limit(5),
@@ -78,6 +78,7 @@ export default async function CustomerOverview() {
         <section className="hero">
           <p>Velkommen{contact?.contact_name ? `, ${contact.contact_name.split(" ")[0]}` : ""}</p>
           <h1>{next?.scheduled_start ? <>Næste besøg <Countdown until={next.scheduled_start} /></> : contact ? contact.company || contact.name : "Kundeportal"}</h1>
+          {next?.on_way_at && next.status === "scheduled" && <span className="hero-chip">Rengøringen er på vej</span>}
           {next?.scheduled_start && <span className="hero-sub" style={{ textTransform: "capitalize" }}>{formatDay(next.scheduled_start)} kl. {formatTime(next.scheduled_start)} · {(next.location as unknown as { name: string } | null)?.name ?? next.title}</span>}
           <div className="hero-row">
             <Link href="/kunde/besoeg" className="field-btn field-btn-primary"><CalendarDays className="size-5" /> Alle besøg</Link>

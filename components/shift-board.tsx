@@ -64,7 +64,7 @@ export default function ShiftBoard({ days, people, shifts, editHref, weeklyTarge
     start(async () => {
       const r = await moveShift({ jobId: s.id, toDate, from: g.from, to: toPerson, copy })
       setToast({ ok: r.ok, text: r.message })
-      setTimeout(() => setToast(null), 3500)
+      setTimeout(() => setToast(null), r.ok ? 3500 : 8000)
       router.refresh()
     })
   }

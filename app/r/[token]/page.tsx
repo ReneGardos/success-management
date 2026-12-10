@@ -5,12 +5,13 @@ import { loadOrgById } from "@/lib/org"
 import ReportView from "@/components/report-view"
 import PhotoUpload from "@/components/photo-upload"
 import StarRating from "@/components/star-rating"
-import { feedbackUploadTarget, rateReport, registerFeedbackPhoto, submitReportFeedback } from "./actions"
+import CustomerIssueForm from "@/components/customer-issue-form"
+import { feedbackUploadTarget, rateReport, registerFeedbackPhoto } from "./actions"
 
 export const dynamic = "force-dynamic"
 export const metadata = { title: "Rengøringsrapport", robots: { index: false, follow: false } }
 
-export default async function PublicReport({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ tak?: string; fejl?: string; bedomt?: string }> }) {
+export default async function PublicReport({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ tak?: string; fejl?: string; bedomt?: string; mangler?: string }> }) {
   const { token } = await params
   const sp = await searchParams
   const report = await loadReportByToken(token)
@@ -46,15 +47,12 @@ export default async function PublicReport({ params, searchParams }: { params: P
         {sp.fejl && <p className="field-err" role="alert">{sp.fejl === "2" ? "For mange beskeder. Prøv igen senere." : "Skriv en kort besked."}</p>}
         {sp.tak ? (
           <>
-            <p className="field-ok" role="status">Tak! Vi har fået din besked.</p>
+            <p className="field-ok" role="status">Tak! Vi har fået din besked{sp.mangler ? "" : " og eventuelle billeder"}. Du kan tilføje flere herunder.</p>
+            {sp.mangler && <p className="field-err" role="alert">{sp.mangler} billede(r) blev ikke uploadet. Prøv igen herunder.</p>}
             {/^[0-9a-f-]{36}$/i.test(sp.tak) && <PhotoUpload requestTarget={feedbackUploadTarget.bind(null, token, sp.tak)} register={registerFeedbackPhoto.bind(null, token, sp.tak)} label="Tilføj billede" />}
           </>
         ) : (
-          <form action={submitReportFeedback.bind(null, token)} className="rv-form">
-            <input name="name" placeholder="Dit navn" maxLength={120} />
-            <textarea name="message" rows={4} required placeholder="Fx: Der var ikke tømt skraldespand i mødelokalet" />
-            <button type="submit" className="field-btn field-btn-primary">Send til {org.name}</button>
-          </form>
+          <CustomerIssueForm locations={[]} publicToken={token} doneBase={`/r/${token}`} />
         )}
       </section>
     </main>

@@ -17,7 +17,7 @@ export async function savePayrollSettings(formData: FormData) {
   await createAdminClient().from("org_payroll_settings").upsert({
     org_id: org.id, default_wage: v("default_wage", 165), evening_start: Math.round(v("evening_start", 18, 12, 23)), evening_end: Math.round(v("evening_end", 6, 0, 12)),
     evening_supplement: v("evening_supplement", 25), weekend_supplement: v("weekend_supplement", 45), overtime_after_hours: v("overtime_after_hours", 37, 0, 80),
-    overtime_pct: v("overtime_pct", 50, 0, 200), km_rate: v("km_rate", 3.79, 0, 20), labor_overhead_pct: v("labor_overhead_pct", 25, 0, 200), updated_at: new Date().toISOString(),
+    overtime_pct: v("overtime_pct", 50, 0, 200), km_rate: v("km_rate", 3.79, 0, 20), labor_overhead_pct: v("labor_overhead_pct", 25, 0, 200), early_checkin_min: Math.round(v("early_checkin_min", 15, 0, 240)), updated_at: new Date().toISOString(),
   }, { onConflict: "org_id" })
   revalidatePath("/admin/loen")
   redirect(`${back(formData)}${back(formData).includes("?") ? "&" : "?"}gemt=1`)

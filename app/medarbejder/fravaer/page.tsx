@@ -10,7 +10,7 @@ const kindLabels: Record<string, string> = { vacation: "Ferie / fri", sick: "Syg
 const statusLabels: Record<string, string> = { pending: "Afventer", approved: "Godkendt", declined: "Afvist" }
 const d = (v: string) => new Date(`${v}T12:00:00Z`).toLocaleDateString("da-DK", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })
 
-export default async function AbsencePage({ searchParams }: { searchParams: Promise<{ fejl?: string }> }) {
+export default async function AbsencePage({ searchParams }: { searchParams: Promise<{ fejl?: string; fra?: string }> }) {
   const p = await employeePortal("/medarbejder/fravaer")
   const sp = await searchParams
   const today = todayLocal()
@@ -24,8 +24,8 @@ export default async function AbsencePage({ searchParams }: { searchParams: Prom
           {Object.entries(kindLabels).map(([v, l], i) => <label key={v}><input type="radio" name="kind" value={v} defaultChecked={i === 0} /><span>{l}</span></label>)}
         </div>
         <div className="pt-two">
-          <label className="field-label">Fra<input type="date" name="starts_on" required defaultValue={today} min={today} /></label>
-          <label className="field-label">Til og med<input type="date" name="ends_on" defaultValue={today} min={today} /></label>
+          <label className="field-label">Fra<input type="date" name="starts_on" required defaultValue={sp.fra && /^\d{4}-\d{2}-\d{2}$/.test(sp.fra) && sp.fra >= today ? sp.fra : today} min={today} /></label>
+          <label className="field-label">Til og med<input type="date" name="ends_on" defaultValue={sp.fra && /^\d{4}-\d{2}-\d{2}$/.test(sp.fra) && sp.fra >= today ? sp.fra : today} min={today} /></label>
         </div>
         <label className="field-label">Bemærkning<textarea name="note" rows={2} placeholder="Valgfri" /></label>
         <button type="submit" className="field-btn field-btn-primary">Send</button>
