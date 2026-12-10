@@ -1,6 +1,6 @@
 import Link from "next/link"
 import { notFound } from "next/navigation"
-import { AlarmClock, ArrowLeft, CalendarDays, Camera, Car, Check, ClipboardList, Clock, DoorOpen, Info, KeyRound, ListChecks, MapPin, MessageCircle, MessageSquareWarning, Navigation, PackageOpen, Phone, ShieldAlert, Users } from "lucide-react"
+import { AlarmClock, ArrowLeft, CalendarDays, Camera, Car, Check, ClipboardList, Clock, Info, KeyRound, ListChecks, MapPin, MessageCircle, MessageSquareWarning, Navigation, PackageOpen, Phone, Users } from "lucide-react"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { employeePortal } from "@/lib/portal"
 import { loadShifts, shiftAddress, shiftName } from "@/lib/backend/shifts"
@@ -10,6 +10,7 @@ import { formatDay, formatTime, todayLocal } from "@/lib/time"
 import { CheckOutForm } from "@/components/employee-shift-actions"
 import SlideCheckIn from "@/components/slide-check-in"
 import GeoStatus from "@/components/geo-status"
+import { OnMyWay, RevealCodes } from "@/components/shift-extras"
 import PhotoUpload from "@/components/photo-upload"
 import { Countdown, Elapsed } from "@/components/live-clock"
 import { DeclineOffer, OfferShift, TakeOver } from "@/components/handover-actions"
@@ -114,6 +115,7 @@ export default async function ShiftDetail({ params }: { params: Promise<{ id: st
               <GeoStatus lat={loc?.lat ?? null} lng={loc?.lng ?? null} radius={loc?.radius_m ?? 200} address={addr} required={Boolean(loc?.require_gps)} />
               {loc?.require_gps && <p className="pt-muted" style={{ margin: 0 }}>På dette sted kræves det, at du står ved adressen, når du tjekker ind. Virker GPS ikke, så scan QR-skiltet.</p>}
               <SlideCheckIn jobId={s.id} />
+              {s.status === "scheduled" && <OnMyWay jobId={s.id} sentAt={s.on_way_at ?? null} />}
             </>
           ) : anyOpen && !checkedOut && isToday ? (
             <p className="pt-muted">Du er tjekket ind på en anden vagt. <Link href={`/medarbejder/vagt/${anyOpen.job_id}`} className="pt-link">Tjek ud dér først</Link>.</p>
@@ -160,8 +162,7 @@ export default async function ShiftDetail({ params }: { params: Promise<{ id: st
           <h2><KeyRound className="size-4 inline" /> Adgang</h2>
           {!trusted ? <p className="pt-muted">Kode, nøgle og alarm vises, når du er sat på vagten.</p> : !hasAccess ? <p className="pt-muted">Kontoret har ikke skrevet kode eller adgangsinfo for stedet endnu. <Link href="/medarbejder/beskeder" className="pt-link">Spørg kontoret</Link>.</p> : (
             <dl className="sd-facts">
-              {loc?.door_code && <div><dt><DoorOpen className="size-4" /> Dørkode</dt><dd className="sd-code">{loc.door_code}</dd></div>}
-              {loc?.alarm_code && <div><dt><ShieldAlert className="size-4" /> Alarm</dt><dd className="sd-code">{loc.alarm_code}</dd></div>}
+              <RevealCodes jobId={s.id} hasDoor={Boolean(loc?.door_code)} hasAlarm={Boolean(loc?.alarm_code)} />
               {loc?.key_info && <div><dt><KeyRound className="size-4" /> Nøgle</dt><dd>{loc.key_info}</dd></div>}
               {loc?.parking_info && <div><dt><Car className="size-4" /> Parkering</dt><dd>{loc.parking_info}</dd></div>}
               {loc?.access_notes && <div><dt><Info className="size-4" /> Øvrigt</dt><dd>{loc.access_notes}</dd></div>}
@@ -186,7 +187,7 @@ export default async function ShiftDetail({ params }: { params: Promise<{ id: st
             <div key={c.id} className="sd-heads">
               <strong>Kunden har skrevet {new Date(c.created_at).toLocaleDateString("da-DK", { timeZone: "Europe/Copenhagen", day: "numeric", month: "short" })}:</strong>
               <p>{c.message}</p>
-              <span className="sd-thumbs">{(complaintPhotos ?? []).filter((ph) => ph.feedback_id === c.id && complaintUrls.get(String(ph.path))).map((ph) => <a key={ph.id} href={complaintUrls.get(String(ph.path))} target="_blank" rel="noreferrer">{/* eslint-disable-next-line @next/next/no-img-element */}<img src={complaintUrls.get(String(ph.path))} alt="Billede fra kunden" loading="lazy" /></a>)}</span>
+              <span className="sd-thumbs">{(complaintPhotos ?? []).filter((ph) => ph.feedback_id === c.id && complaintUrls.get(String(ph.path))).map((ph) => <a key={ph.id} href={complaintUrls.get(String(ph.path)) ?? undefined} target="_blank" rel="noreferrer">{/* eslint-disable-next-line @next/next/no-img-element */}<img src={complaintUrls.get(String(ph.path)) ?? undefined} alt="Billede fra kunden" loading="lazy" /></a>)}</span>
             </div>
           ))}
           {(stock ?? []).length > 0 && <p className="pt-row"><PackageOpen className="size-4" /> Mangler på stedet: {(stock ?? []).map((x) => `${(x.product as unknown as { name: string } | null)?.name ?? "?"}${x.status === "low" ? " (snart tom)" : ""}`).join(", ")}</p>}

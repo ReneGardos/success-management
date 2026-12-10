@@ -15,6 +15,30 @@ async function reportFor(token: string) {
   return data && data.customer_visible ? data : null
 }
 
+/** Spam guard that survives restarts: at most 10 messages per report per hour (counted in the database). */
+async function tooMany(reportId: string) {
+  const { count } = await createAdminClient().from("customer_feedback").select("id", { count: "exact", head: true }).eq("report_id", reportId).gte("created_at", new Date(Date.now() - 3600000).toISOString())
+  return (count ?? 0) >= 10
+}
+
+/** One step from the public report: message first, then the page uploads the photos to it. Returns the new id. */
+export async function createReportFeedback(token: string, name: string, text: string): Promise<{ ok: boolean; id?: string; message?: string }> {
+  const report = await reportFor(token)
+  if (!report) return { ok: false, message: "Rapporten findes ikke." }
+  const message = text.trim().slice(0, 2000)
+  if (message.length < 2) return { ok: false, message: "Skriv en kort besked." }
+  if (isRateLimited(`fb|${token}`, 10, 60 * 60 * 1000) || (await tooMany(report.id))) return { ok: false, message: "For mange beskeder. Prøv igen senere." }
+  const db = createAdminClient()
+  const { data: loc } = report.location_id ? await db.from("locations").select("customer_id, name").eq("id", report.location_id).maybeSingle() : { data: null }
+  const author = name.trim().slice(0, 120) || null
+  const { data: fb, error } = await db.from("customer_feedback").insert({ org_id: report.org_id, report_id: report.id, location_id: report.location_id, customer_id: loc?.customer_id ?? null, author_name: author, message }).select("id").single()
+  if (error || !fb) return { ok: false, message: "Beskeden blev ikke sendt. Prøv igen." }
+  const org = await loadOrgById(report.org_id)
+  if (org && mailConfigured()) await new Resend(process.env.RESEND_API_KEY).emails.send({ from: orgSender(org, "noreply"), to: [officeEmailFor(org)], subject: `Feedback fra kunden${loc?.name ? ` – ${loc.name}` : ""}`, text: `${author ?? "En kunde"} skrev:\n\n${message}\n\nSe besked og billeder: ${appUrl()}/admin/feedback` }).catch(() => {})
+  if (org) await notifyAdmins(org, { kind: "feedback", title: `Feedback på rapport${loc?.name ? ` · ${loc.name}` : ""}`, body: message.slice(0, 140), href: "/admin/feedback" })
+  return { ok: true, id: String(fb.id) }
+}
+
 /** Feedback from the public report link (no login). */
 export async function submitReportFeedback(token: string, formData: FormData) {
   const report = await reportFor(token)
@@ -22,7 +46,7 @@ export async function submitReportFeedback(token: string, formData: FormData) {
   const message = String(formData.get("message") ?? "").trim().slice(0, 2000)
   const name = String(formData.get("name") ?? "").trim().slice(0, 120) || null
   if (message.length < 2) redirect(`/r/${token}?fejl=1#feedback`)
-  if (isRateLimited(`fb|${token}`, 10, 60 * 60 * 1000)) redirect(`/r/${token}?fejl=2#feedback`)
+  if (isRateLimited(`fb|${token}`, 10, 60 * 60 * 1000) || (await tooMany(report!.id))) redirect(`/r/${token}?fejl=2#feedback`)
   const db = createAdminClient()
   const { data: loc } = report!.location_id ? await db.from("locations").select("customer_id, name").eq("id", report!.location_id).maybeSingle() : { data: null }
   const { data: fb } = await db.from("customer_feedback").insert({ org_id: report!.org_id, report_id: report!.id, location_id: report!.location_id, customer_id: loc?.customer_id ?? null, author_name: name, message }).select("id").single()

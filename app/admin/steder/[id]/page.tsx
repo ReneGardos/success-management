@@ -27,6 +27,11 @@ export default async function LocationDetail({ params, searchParams }: { params:
     db.from("location_tasks").select("location_id").eq("org_id", org.id).eq("active", true).neq("location_id", id).limit(5000),
     db.from("locations").select("id, name").eq("org_id", org.id).neq("id", id).order("name").limit(500),
   ])
+  const { data: views } = await db.from("code_views").select("id, user_id, viewed_at").eq("org_id", org.id).eq("location_id", id).order("viewed_at", { ascending: false }).limit(15)
+  const codeViews = views ?? []
+  const viewerIds = [...new Set(codeViews.map((v) => String(v.user_id)).filter((v) => v !== "null"))]
+  const { data: viewerRows } = viewerIds.length ? await db.from("profiles").select("id, full_name").in("id", viewerIds) : { data: [] }
+  const viewer = new Map((viewerRows ?? []).map((r) => [String(r.id), (r.full_name as string | null) ?? "Ukendt"]))
   const otherCount = new Map<string, number>()
   for (const t of otherTasks ?? []) otherCount.set(String(t.location_id), (otherCount.get(String(t.location_id)) ?? 0) + 1)
   const sources = (otherLocs ?? []).filter((l) => otherCount.get(String(l.id)))
@@ -99,6 +104,8 @@ export default async function LocationDetail({ params, searchParams }: { params:
           {stock?.length ? <ul className="crm-list">{stock.map((s, i) => <li key={i}><span>{(s.product as unknown as { name: string } | null)?.name}</span><span className={`crm-pill ${s.status === "ok" ? "inv-paid" : s.status === "low" ? "status-in_progress" : "inv-overdue"}`}>{productStatusLabels[s.status as "ok"]}</span></li>)}</ul> : <p className="crm-empty">Ingen status endnu. Den kommer fra medarbejdernes rapporter.</p>}
           <h3 className="crm-sub-title" style={{ marginTop: 16 }}>Seneste rapporter</h3>
           {reports?.length ? <ul className="crm-list">{reports.map((r) => <li key={r.id}><Link href={`/admin/rapporter/${r.id}`}>{new Date(r.created_at).toLocaleDateString("da-DK", { timeZone: "Europe/Copenhagen", weekday: "short", day: "numeric", month: "short" })}</Link><small>{r.status === "submitted" ? "Sendt" : "I gang"}</small></li>)}</ul> : <p className="crm-empty">Ingen rapporter endnu.</p>}
+          <h3 className="crm-sub-title" style={{ marginTop: 16 }}>Hvem har set koden</h3>
+          {codeViews.length ? <ul className="crm-list">{codeViews.map((v) => <li key={v.id}><span>{viewer.get(String(v.user_id)) ?? "Slettet bruger"}</span><small>{new Date(v.viewed_at).toLocaleString("da-DK", { timeZone: "Europe/Copenhagen", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</small></li>)}</ul> : <p className="crm-empty">Ingen har åbnet dør- eller alarmkoden endnu. Medarbejdere ser den kun ved at trykke “Vis kode” på en vagt her.</p>}
         </article>
       </div>
     </main>

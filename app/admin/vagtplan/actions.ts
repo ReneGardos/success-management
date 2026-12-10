@@ -285,6 +285,35 @@ export async function assignEmployeeToDays(formData: FormData) {
  * Drag-and-drop on the board: move a shift to another day (same clock time) and/or
  * from one employee row to another. `from`/`to` = "" means the "unstaffed" row.
  */
+/** Warning text if any of the people now have another overlapping shift or approved absence that day. */
+async function conflictsFor(orgId: string, jobId: string, people: string[], startIso: string, endIso: string | null) {
+  if (!people.length) return ""
+  const db = createAdminClient()
+  const s = new Date(startIso).getTime()
+  const e = endIso ? new Date(endIso).getTime() : s + 3600000
+  const day = new Date(startIso).toLocaleDateString("sv-SE", { timeZone: "Europe/Copenhagen" })
+  const [{ data: other }, { data: away }, { data: names }] = await Promise.all([
+    db.from("job_assignments").select("employee_id, job:jobs!inner(id, scheduled_start, scheduled_end, status)").eq("org_id", orgId).in("employee_id", people).neq("job_id", jobId).gte("job.scheduled_start", new Date(s - 24 * 3600000).toISOString()).lte("job.scheduled_start", new Date(e).toISOString()).limit(200),
+    db.from("employee_absences").select("employee_id").eq("org_id", orgId).in("employee_id", people).eq("status", "approved").lte("starts_on", day).gte("ends_on", day),
+    db.from("profiles").select("id, full_name").in("id", people),
+  ])
+  const first = (id: string) => String((names ?? []).find((n) => n.id === id)?.full_name ?? "Medarbejderen").split(" ")[0]
+  const clash = new Set<string>()
+  for (const o of other ?? []) {
+    const j = o.job as unknown as { scheduled_start: string | null; scheduled_end: string | null; status: string } | null
+    if (!j?.scheduled_start || j.status === "cancelled") continue
+    const os = new Date(j.scheduled_start).getTime()
+    const oe = j.scheduled_end ? new Date(j.scheduled_end).getTime() : os + 3600000
+    if (os < e && oe > s) clash.add(String(o.employee_id))
+  }
+  const absent = new Set((away ?? []).map((a) => String(a.employee_id)))
+  const parts = [
+    ...[...clash].map((id) => `${first(id)} har en anden vagt på samme tid`),
+    ...[...absent].map((id) => `${first(id)} har fravær den dag`),
+  ]
+  return parts.length ? ` Obs: ${parts.join(", ")}.` : ""
+}
+
 export async function moveShift(input: { jobId: string; toDate: string; from: string; to: string; copy?: boolean }): Promise<{ ok: boolean; message: string }> {
   const { org } = await requireRoleAction(["admin"])
   const { jobId, toDate, from, to } = input
@@ -308,7 +337,8 @@ export async function moveShift(input: { jobId: string; toDate: string; from: st
     if (to) await db.from("job_assignments").insert({ org_id: org.id, job_id: made.id, employee_id: to })
     if (to) await notifyUsers(org, [to], { kind: "shift", title: "Du har fået en ny vagt", body: when, href: "/medarbejder/vagter" })
     refresh()
-    return { ok: true, message: `Kopieret til ${when}.` }
+    const warn = to ? await conflictsFor(org.id, String(made.id), [to], start, end) : ""
+    return { ok: !warn, message: `Kopieret til ${when}.${warn}` }
   }
 
   const moved = start !== new Date(job.scheduled_start).toISOString()
@@ -324,7 +354,8 @@ export async function moveShift(input: { jobId: string; toDate: string; from: st
   }
   if (moved) await notifyUsers(org, [...staffNow].filter((e) => e !== to), { kind: "shift", title: "En af dine vagter er flyttet", body: when, href: "/medarbejder/vagter" })
   refresh()
-  return { ok: true, message: moved ? `Flyttet til ${when}.` : "Opdateret." }
+  const warn = await conflictsFor(org.id, jobId, to ? [to] : moved ? [...staffNow] : [], start, end)
+  return { ok: !warn, message: `${moved ? `Flyttet til ${when}.` : "Opdateret."}${warn}` }
 }
 
 /** Copies every shift in one week (Mon–Sun) to another week: same weekday, same clock time. Existing identical shifts are skipped. */

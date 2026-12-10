@@ -102,6 +102,7 @@ export default async function PayrollPage({ searchParams }: { searchParams: Prom
             <label>Overtidstillæg<input name="overtime_pct" inputMode="decimal" defaultValue={s.overtime_pct} /> %</label>
             <label>Kørselssats<input name="km_rate" inputMode="decimal" defaultValue={s.km_rate} /> kr./km</label>
             <label>Lønomkostninger oveni<input name="labor_overhead_pct" inputMode="decimal" defaultValue={s.labor_overhead_pct} /> %</label>
+            <label title="Tjekker en medarbejder ind tidligere, tæller tiden først fra dette antal minutter før vagtens planlagte start.">Løn tidligst<input name="early_checkin_min" type="number" min={0} max={240} defaultValue={s.early_checkin_min} /> min før start</label>
           </div>
           <div className="au-save"><button type="submit" className="crm-btn crm-btn-primary">Gem lønregler</button></div>
         </form>
