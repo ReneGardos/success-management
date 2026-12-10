@@ -9,10 +9,22 @@ export type ViewAs =
   | { type: "customer"; id: string; name: string }
 
 /**
- * Admin/superadmin preview: see the employee app or customer portal as a specific person.
- * Only valid for admins of the active organization and only for people/customers in that organization.
+ * Read-only preview for admins: see the employee app or customer portal as a specific person.
+ * Superadmins are never read-only: for them "Se som" is a test mode where they act as that person (see getActAs).
  */
 export async function getViewAs(ctx: OrgContext): Promise<ViewAs | null> {
+  if (ctx.isSuperadmin) return null
+  return resolveViewAs(ctx)
+}
+
+/** Superadmin test mode: the person the superadmin is acting as, or null. Everything done is saved as that person. */
+export async function getActAs(ctx: OrgContext): Promise<ViewAs | null> {
+  if (!ctx.isSuperadmin) return null
+  return resolveViewAs(ctx)
+}
+
+/** Only valid for admins of the active organization and only for people/customers in that organization. */
+async function resolveViewAs(ctx: OrgContext): Promise<ViewAs | null> {
   if (!ctx.org || !(isAdminRole(ctx.orgRole) || ctx.isSuperadmin)) return null
   const raw = (await cookies()).get(VIEW_COOKIE)?.value ?? ""
   const [orgId, type, id] = raw.split(":")

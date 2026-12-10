@@ -9,7 +9,7 @@ import PhotoUpload from "@/components/photo-upload"
 import ItemPhotos from "@/components/item-photos"
 import SignaturePad from "@/components/signature-pad"
 import { registerItemPhoto, registerReportPhoto, registerSignature, reportUploadTarget, saveReport, signatureUploadTarget } from "../actions"
-import { getViewAs } from "@/lib/view-as"
+import { getActAs, getViewAs } from "@/lib/view-as"
 
 export const dynamic = "force-dynamic"
 export const metadata = { title: "Rengøringsrapport", robots: { index: false, follow: false } }
@@ -19,7 +19,8 @@ export default async function ReportForm({ params, searchParams }: { params: Pro
   const { org, user: me, ctx } = await requireRolePage(["employee", "admin"], `/medarbejder/rapport/${jobId}`)
   const viewAs = await getViewAs(ctx)
   const preview = viewAs?.type === "employee" ? viewAs : null
-  const user = preview ? { id: preview.id } : me
+  const act = await getActAs(ctx)
+  const user = preview ? { id: preview.id } : act?.type === "employee" ? { id: act.id } : me
   const sp = await searchParams
   if (!/^[0-9a-f-]{36}$/i.test(jobId)) notFound()
   const db = createAdminClient()

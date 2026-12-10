@@ -19,6 +19,7 @@ export default async function CustomerLayout({ children }: { children: React.Rea
       subtitle={`Kundeportal${c ? ` · ${c.company || c.name}` : ""}`}
       root="/kunde"
       preview={p.preview}
+      acting={p.acting}
       canSwitch={p.ctx.memberships.length > 1}
       items={[
         { href: "/kunde", label: "Oversigt", icon: "home" },

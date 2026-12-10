@@ -12,13 +12,13 @@ import { customerIdsFor } from "@/lib/backend/customers"
 import { getViewAs } from "@/lib/view-as"
 
 export async function submitCustomerFeedback(formData: FormData) {
-  const { org, user, ctx } = await requireRoleAction(["customer", "admin"])
+  const { org, user, ctx, actCustomerId } = await requireRoleAction(["customer", "admin"])
   if (await getViewAs(ctx)) redirect("/kunde/feedback")
   const message = String(formData.get("message") ?? "").trim().slice(0, 2000)
   const locationId = String(formData.get("location_id") ?? "") || null
   if (message.length < 2) redirect("/kunde/feedback?fejl=1")
   const db = createAdminClient()
-  const customers = await customerIdsFor(org.id, user.id, user.email)
+  const customers = (actCustomerId ? [actCustomerId] : await customerIdsFor(org.id, user.id, user.email))
   let customerId: string | null = customers[0] ?? null
   if (locationId) {
     const { data: loc } = await db.from("locations").select("id, customer_id").eq("org_id", org.id).eq("id", locationId).maybeSingle()
@@ -34,12 +34,12 @@ export async function submitCustomerFeedback(formData: FormData) {
 
 /** Same as the form above, but returns the id so the page can upload photos to it right away (one step for the customer). */
 export async function createCustomerFeedback(locationId: string, text: string, reportId?: string): Promise<{ ok: boolean; id?: string; message?: string }> {
-  const { org, user, ctx } = await requireRoleAction(["customer", "admin"])
+  const { org, user, ctx, actCustomerId } = await requireRoleAction(["customer", "admin"])
   if (await getViewAs(ctx)) return { ok: false, message: "Visning er skrivebeskyttet." }
   const message = text.trim().slice(0, 2000)
   if (message.length < 2) return { ok: false, message: "Skriv en kort besked om, hvad det drejer sig om." }
   const db = createAdminClient()
-  const customers = await customerIdsFor(org.id, user.id, user.email)
+  const customers = (actCustomerId ? [actCustomerId] : await customerIdsFor(org.id, user.id, user.email))
   let customerId: string | null = customers[0] ?? null
   let locId: string | null = null
   let locName = ""
@@ -70,7 +70,7 @@ export async function createCustomerFeedback(locationId: string, text: string, r
 }
 
 async function ownFeedback(feedbackId: string) {
-  const { org, user } = await requireRoleAction(["customer", "admin"])
+  const { org, user, actCustomerId } = await requireRoleAction(["customer", "admin"])
   const { data } = await createAdminClient().from("customer_feedback").select("id, location_id").eq("org_id", org.id).eq("id", feedbackId).eq("author_user_id", user.id).maybeSingle()
   if (!data) throw new Error("Ikke fundet")
   return { org, fb: data, user }
@@ -90,10 +90,10 @@ export async function registerCustomerPhoto(feedbackId: string, path: string, _k
 
 /** Extra job / order from the customer portal: lands in the inbox and the sales pipeline. */
 export async function orderExtra(formData: FormData) {
-  const { org, user, ctx } = await requireRoleAction(["customer", "admin"])
+  const { org, user, ctx, actCustomerId } = await requireRoleAction(["customer", "admin"])
   if (await getViewAs(ctx)) redirect("/kunde/bestil")
   const db = createAdminClient()
-  const customers = await customerIdsFor(org.id, user.id, user.email)
+  const customers = (actCustomerId ? [actCustomerId] : await customerIdsFor(org.id, user.id, user.email))
   const { data: cust } = customers.length ? await db.from("customers").select("id, name, company, email, phone").eq("org_id", org.id).eq("id", customers[0]).maybeSingle() : { data: null }
   const serviceIds = formData.getAll("service_id").map(String).filter((v) => /^[0-9a-f-]{36}$/i.test(v)).slice(0, 20)
   const { data: services } = serviceIds.length ? await db.from("services").select("name").eq("org_id", org.id).in("id", serviceIds) : { data: [] }
@@ -123,7 +123,7 @@ export async function orderExtra(formData: FormData) {
 
 /** Customer asks to move or skip one planned visit. The office decides. */
 export async function requestVisitChange(formData: FormData) {
-  const { org, user, ctx } = await requireRoleAction(["customer", "admin"])
+  const { org, user, ctx, actCustomerId } = await requireRoleAction(["customer", "admin"])
   if (await getViewAs(ctx)) redirect("/kunde/besoeg")
   const db = createAdminClient()
   const jobId = String(formData.get("job_id") ?? "")
@@ -132,7 +132,7 @@ export async function requestVisitChange(formData: FormData) {
   const wishTime = String(formData.get("wish_time") ?? "").slice(0, 5)
   const note = String(formData.get("note") ?? "").trim().slice(0, 500) || null
   if (!/^[0-9a-f-]{36}$/i.test(jobId)) redirect("/kunde/besoeg")
-  const customers = await customerIdsFor(org.id, user.id, user.email)
+  const customers = (actCustomerId ? [actCustomerId] : await customerIdsFor(org.id, user.id, user.email))
   const { data: job } = await db.from("jobs").select("id, scheduled_start, status, location:locations(name, customer_id)").eq("org_id", org.id).eq("id", jobId).maybeSingle()
   const loc = job?.location as unknown as { name: string; customer_id: string | null } | null
   if (!job || !loc?.customer_id || !customers.includes(String(loc.customer_id)) || job.status === "cancelled") redirect("/kunde/besoeg")
@@ -147,7 +147,7 @@ export async function requestVisitChange(formData: FormData) {
 
 /** "Besked til rengøringen": a note for one upcoming visit, shown to the cleaners on the shift. Empty text removes it. */
 export async function saveVisitNote(formData: FormData) {
-  const { org, user, ctx } = await requireRoleAction(["customer", "admin"])
+  const { org, user, ctx, actCustomerId } = await requireRoleAction(["customer", "admin"])
   if (await getViewAs(ctx)) redirect("/kunde/besoeg")
   const jobId = String(formData.get("job_id") ?? "")
   const back = String(formData.get("back") ?? "")
@@ -156,7 +156,7 @@ export async function saveVisitNote(formData: FormData) {
   const note = String(formData.get("customer_note") ?? "").trim().slice(0, 600)
   if (!/^[0-9a-f-]{36}$/i.test(jobId)) redirect(to)
   const db = createAdminClient()
-  const customers = await customerIdsFor(org.id, user.id, user.email)
+  const customers = (actCustomerId ? [actCustomerId] : await customerIdsFor(org.id, user.id, user.email))
   const { data: job } = await db.from("jobs").select("id, scheduled_start, status, customer_note, location:locations(name, customer_id)").eq("org_id", org.id).eq("id", jobId).maybeSingle()
   const loc = job?.location as unknown as { name: string; customer_id: string | null } | null
   if (!job || !loc?.customer_id || !customers.includes(String(loc.customer_id)) || job.status === "cancelled" || job.status === "completed") redirect(to)
