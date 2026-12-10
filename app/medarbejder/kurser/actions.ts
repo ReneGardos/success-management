@@ -3,12 +3,12 @@
 import { revalidatePath } from "next/cache"
 import { requireRoleAction } from "@/lib/auth-guard"
 import { createAdminClient } from "@/lib/supabase/admin"
-import { getViewAs } from "@/lib/view-as"
+import { getActAs, getViewAs } from "@/lib/view-as"
 import { notifyAdmins } from "@/lib/backend/notify"
 
 export async function completeCourse(courseId: string) {
   const { org, user, ctx } = await requireRoleAction(["employee", "admin"])
-  if (await getViewAs(ctx)) return
+  if ((await getViewAs(ctx)) || (await getActAs(ctx))) return
   const db = createAdminClient()
   const { data: c } = await db.from("org_courses").select("id, title").eq("org_id", org.id).eq("id", courseId).maybeSingle()
   if (!c) return

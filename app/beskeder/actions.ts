@@ -19,7 +19,7 @@ async function access(threadId: string) {
   const office = isAdminRole(g.orgRole)
   if (!office) {
     if (thread.kind === "employee" && thread.employee_id !== g.user.id) throw new Error("Ingen adgang.")
-    if (thread.kind === "customer" && !(await customerIdsFor(g.org.id, g.user.id, g.user.email)).includes(String(thread.customer_id))) throw new Error("Ingen adgang.")
+    if (thread.kind === "customer" && !(g.actCustomerId ? [g.actCustomerId] : await customerIdsFor(g.org.id, g.user.id, g.user.email)).includes(String(thread.customer_id))) throw new Error("Ingen adgang.")
   }
   return { ...g, thread, office }
 }

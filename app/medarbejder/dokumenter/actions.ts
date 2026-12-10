@@ -3,13 +3,13 @@
 import { revalidatePath } from "next/cache"
 import { requireRoleAction } from "@/lib/auth-guard"
 import { createAdminClient } from "@/lib/supabase/admin"
-import { getViewAs } from "@/lib/view-as"
+import { getActAs, getViewAs } from "@/lib/view-as"
 import { docPathAllowed, docUploadTarget } from "@/lib/backend/documents"
 import { notifyAdmins } from "@/lib/backend/notify"
 
 export async function myDocTarget(name: string, type: string) {
   const { org, user, ctx } = await requireRoleAction(["employee", "admin"])
-  if (await getViewAs(ctx)) throw new Error("Visning er skrivebeskyttet.")
+  if ((await getViewAs(ctx)) || (await getActAs(ctx))) throw new Error("Visning er skrivebeskyttet.")
   return docUploadTarget(org.id, `emp/${user.id}`, type, name)
 }
 
