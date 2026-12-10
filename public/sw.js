@@ -1,7 +1,7 @@
 /* Success Management service worker: push notifications + offline fallback. */
-const CACHE = "sm-v2"
-const PAGES = "sm-pages-v1" // last-seen employee pages, so the app opens without a connection
-const ASSETS = "sm-assets-v1" // built JS/CSS (file names change on every release)
+const CACHE = "sm-v3"
+const PAGES = "sm-pages-v2" // last-seen employee pages, so the app opens without a connection
+const ASSETS = "sm-assets-v2" // built JS/CSS (file names change on every release)
 const OFFLINE = "/offline.html"
 const KEEP = [CACHE, PAGES, ASSETS]
 
@@ -26,15 +26,12 @@ self.addEventListener("fetch", (event) => {
   }
   if (req.method !== "GET") return
 
-  // Built files never change under the same name: cache first.
+  // Built files: always from the network; a copy is kept only for opening the employee app without a connection.
   if (url.pathname.startsWith("/_next/static/")) {
-    event.respondWith(caches.open(ASSETS).then(async (c) => {
-      const hit = await c.match(req)
-      if (hit) return hit
-      const res = await fetch(req)
-      if (res.ok) c.put(req, res.clone())
+    event.respondWith(fetch(req).then((res) => {
+      if (res.ok && res.type === "basic") { const copy = res.clone(); caches.open(ASSETS).then((c) => c.put(req, copy)).catch(() => {}) }
       return res
-    }))
+    }).catch(async () => (await caches.match(req)) || Response.error()))
     return
   }
 
@@ -45,17 +42,17 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(fetch(req).then((res) => {
       if (res.ok && !res.redirected && res.type === "basic") {
         const copy = res.clone()
-        caches.open(PAGES).then((c) => c.put(url.pathname + url.search, copy))
+        caches.open(PAGES).then((c) => c.put(url.pathname + url.search, copy)).catch(() => {})
       }
       return res
     }).catch(async () => {
       const c = await caches.open(PAGES)
-      return (await c.match(url.pathname + url.search)) || (await c.match(url.pathname)) || (await c.match("/medarbejder")) || caches.match(OFFLINE)
+      return (await c.match(url.pathname + url.search)) || (await c.match(url.pathname)) || (await c.match("/medarbejder")) || (await caches.match(OFFLINE)) || Response.error()
     }))
     return
   }
 
-  event.respondWith(fetch(req).catch(() => caches.match(OFFLINE)))
+  event.respondWith(fetch(req).catch(async () => (await caches.match(OFFLINE)) || Response.error()))
 })
 
 self.addEventListener("push", (event) => {
