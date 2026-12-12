@@ -644,4 +644,3 @@ a.crm-kpi:hover { border-color: color-mix(in srgb, var(--adm-primary) 35%, var(-
   .crm-kpi-foot small { flex-basis: 100%; }
   .crm-delta { font-size: .7rem; padding: 2px 7px; margin-left: 0 !important; }
 }
-}
