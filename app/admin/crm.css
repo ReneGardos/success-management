@@ -618,3 +618,25 @@ a.crm-kpi:hover { border-color: color-mix(in srgb, var(--adm-primary) 35%, var(-
   .at-list li form { margin-left: auto; }
 }
 @media (max-width: 360px) { .crm-kpis { grid-template-columns: 1fr; } }
+
+/* ---- Phones: overview key figures and top bar (12-12-2026, from Rene's screenshot) ---- */
+.crm-kpi, .crm-kpi-row, .crm-kpi-foot { min-width: 0; }
+.crm-delta { white-space: nowrap; }
+@media (max-width: 760px) {
+  /* Top bar: menu, search and buttons always fit; search shrinks first */
+  .admin-frame .adm-topbar { gap: 8px; padding: 0 10px; height: 56px; }
+  .admin-frame .adm-search { flex: 1 1 auto; min-width: 0; max-width: none; height: 40px; }
+  .admin-frame .adm-search input { width: 100%; }
+  .admin-frame .adm-search kbd { display: none; }
+  .admin-frame .adm-topbar-actions { flex: none; gap: 6px; }
+  .admin-frame .adm-topbar-actions .adm-btn { padding: 0 10px; min-height: 40px; }
+  .admin-frame .adm-topbar-actions .adm-btn span { display: none; }
+  /* Key figures: one per row, number and curve side by side, nothing sticks out */
+  .crm-kpis { grid-template-columns: 1fr !important; gap: 10px; }
+  .crm-kpi { padding: 14px 16px; gap: 8px; }
+  .crm-kpi-top { font-size: .86rem; }
+  .crm-kpi-row strong { font-size: 1.5rem; }
+  .crm-spark { flex: 0 1 120px; min-width: 0; max-width: 50%; height: auto; }
+  .crm-kpi-foot { flex-wrap: wrap; row-gap: 4px; }
+}
+@media (min-width: 480px) and (max-width: 760px) { .crm-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } .crm-kpis > :last-child:nth-child(odd) { grid-column: 1 / -1; } .crm-spark { display: none; } }
