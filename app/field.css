@@ -717,3 +717,66 @@ a.pt-row { color: var(--primary); font-weight: 600; }
 .pt-theme-dark .hero h1 { color: var(--pt-text); }
 .pt-theme-dark .hero .field-btn { background: var(--pt-soft); }
 @media (max-width: 760px) { .pt-theme-dark .pt-nav { background: rgba(21, 27, 35, .96); border-color: var(--pt-line); } }
+
+/* ===================== Mobile hardening (12-12-2026) =====================
+   Nothing may be wider than the phone, text wraps instead of being cut,
+   inputs are 16px so iPhone does not zoom, and the bottom bar fits 320px. */
+.pt-page > *, .pt-card > *, .pt-section > *, .hero > * { min-width: 0; }
+.pt-card, .hero, .tl-card, .pt-mini li, .sd-facts dd, .pt-notes { overflow-wrap: anywhere; }
+.pt img, .pt video, .pt iframe { max-width: 100%; height: auto; }
+.hero-row { display: flex; flex-wrap: wrap; gap: 10px; }
+.hero-row > * { flex: 1 1 140px; }
+@media (max-width: 760px) {
+  .pt input:not([type=checkbox]):not([type=radio]):not([type=range]), .pt select, .pt textarea, .rv-form input, .rv-form select, .rv-form textarea { font-size: 16px !important; }
+  .pt-body { padding-left: 12px; padding-right: 12px; }
+  .pt-page { padding-top: 12px; gap: 12px; }
+  .pt-card { padding: 14px; border-radius: 16px; }
+  .hero { padding: 16px; border-radius: 18px; }
+  .pt-head h1, .pt-hello h1 { font-size: 1.4rem; }
+  /* Lists: the right-hand part drops under the text instead of squeezing it */
+  .pt-mini li { flex-wrap: wrap; row-gap: 6px; }
+  .pt-mini li > a, .pt-mini li > span:first-child { flex: 1 1 180px; }
+  .tl-card > *, .sd-heads > * { min-width: 0; }
+  .pt-mini li > b { flex-wrap: wrap; white-space: normal; }
+  .pt-mini li > b:not(:empty) { margin-left: auto; }
+  .pt-kpis { gap: 8px; }
+  .pt-kpis > div { padding: 12px; }
+  .pt-kpis strong { font-size: 1.15rem; white-space: normal; overflow-wrap: anywhere; }
+  .pt-pill { white-space: normal; }
+  .pt-cta .field-btn { flex: 1 1 100%; }
+  .field-btn { min-height: 50px; }
+  /* Header: long company names are shortened, never pushed out */
+  .pt-top { gap: 8px; padding-left: 12px; padding-right: 12px; }
+  .pt-brand { min-width: 0; flex: 1; }
+  .pt-brand > span:last-child { min-width: 0; }
+  .pt-brand strong, .pt-brand small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* Bottom bar: five equal parts that can shrink to 320px */
+  .pt-nav { gap: 2px; padding: 5px; }
+  .pt-nav a, .pt-nav-more { flex: 1 1 0 !important; min-width: 0; padding: 6px 2px !important; font-size: .66rem !important; }
+  .pt-nav a span, .pt-nav-more span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* Shift page */
+  .sd-code { font-size: 1.2rem; letter-spacing: .03em; }
+  .sd-time { flex-wrap: wrap; gap: 6px 12px; }
+  .sd-team li { flex-wrap: wrap; }
+  .tl > li { grid-template-columns: 46px 1fr; gap: 8px; }
+  .tl-time { font-size: .84rem; }
+  .wk { gap: 4px; }
+  .wk a { padding: 6px 0 8px; border-radius: 12px; }
+  .mc-grid { gap: 3px; }
+  .mc-day { min-height: 46px; padding: 4px 1px; border-radius: 10px; }
+  .mc-day strong { width: 26px; height: 26px; font-size: .88rem; }
+  .mc-day i { gap: 2px; height: 6px; max-width: 100%; overflow: hidden; }
+  .mc-day i b { width: 5px; height: 5px; flex: none; }
+  .mc-day i em { display: none; }
+  .mc-head a { min-width: 38px; height: 38px; padding: 0 10px; }
+  .geo { padding: 10px 12px; }
+  .cif-files img { width: 72px; height: 72px; }
+  .viewas-bar { padding: 8px 10px; gap: 8px; }
+  .viewas-bar a { padding: 6px 8px; }
+}
+@media (max-width: 360px) {
+  .pt-brand small, .viewas-text small { display: none; }
+  .pt-quick a { min-height: 80px; padding: 12px; font-size: .86rem; }
+  .pt-kpis { grid-template-columns: 1fr; }
+  .mc-legend { gap: 8px; font-size: .72rem; }
+}

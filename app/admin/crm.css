@@ -586,3 +586,35 @@ a.crm-kpi:hover { border-color: color-mix(in srgb, var(--adm-primary) 35%, var(-
 .vs-who strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vs-who small { color: var(--crm-muted, #667085); font-size: .82rem; }
 .vs-list .crm-btn { flex: none; white-space: nowrap; }
+
+/* ===================== Admin on phones (12-12-2026) ===================== */
+.admin-frame .adm-content > *, .crm > *, .crm-card > * { min-width: 0; }
+.crm-card, .crm-list li, .crm-table td { overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .admin-frame input:not([type=checkbox]):not([type=radio]):not([type=range]), .admin-frame select, .admin-frame textarea { font-size: 16px !important; }
+  .admin-frame .adm-content { padding-left: 12px !important; padding-right: 12px !important; }
+  .crm-head { align-items: flex-start; gap: 10px; }
+  .crm-head-actions { width: 100%; }
+  .crm-head-actions > * { flex: 1 1 auto; }
+  .crm-inline { flex-wrap: wrap; }
+  .crm-inline > input, .crm-inline > select { flex: 1 1 160px; min-width: 0; }
+  .crm-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .crm-card { padding: 14px; }
+  .crm-card-head { flex-wrap: wrap; gap: 8px; }
+  .crm-list li { flex-wrap: wrap; row-gap: 6px; }
+  /* Tables become one card per row (wide money tables keep sideways scrolling) */
+  .crm-table:not(.pay-table):not(.crm-matrix):not(.course-matrix) thead { display: none; }
+  .crm-table:not(.pay-table):not(.crm-matrix):not(.course-matrix), .crm-table:not(.pay-table):not(.crm-matrix):not(.course-matrix) tbody { display: block; width: 100%; }
+  .crm-table:not(.pay-table):not(.crm-matrix):not(.course-matrix) tr { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 12px 14px; border-bottom: 1px solid var(--crm-line-soft, #EEF0F3); }
+  .crm-table:not(.pay-table):not(.crm-matrix):not(.course-matrix) tr:last-child { border-bottom: 0; }
+  .crm-table:not(.pay-table):not(.crm-matrix):not(.course-matrix) td { display: block; padding: 0 !important; border: 0 !important; text-align: left !important; }
+  .crm-table:not(.pay-table):not(.crm-matrix):not(.course-matrix) td:first-child { flex-basis: 100%; font-weight: 600; }
+  .crm-table:not(.pay-table):not(.crm-matrix):not(.course-matrix) td:empty { display: none; }
+  .crm-table:not(.pay-table):not(.crm-matrix):not(.course-matrix) tbody tr:hover td { background: none; }
+  .pay-table, .crm-matrix, .course-matrix, .crm-scroll, .crm-matrix-wrap { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .admin-tabs, .crm-tabs { overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; }
+  .vp-chip { min-height: 44px; }
+  .at-list li { flex-wrap: wrap; }
+  .at-list li form { margin-left: auto; }
+}
+@media (max-width: 360px) { .crm-kpis { grid-template-columns: 1fr; } }
