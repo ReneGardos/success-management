@@ -6,7 +6,8 @@
     "dev": "next dev --webpack",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "test": "node --experimental-strip-types --import ./tests/hooks.mjs --test tests/*.test.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.9.1",

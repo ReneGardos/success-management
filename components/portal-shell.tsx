@@ -7,11 +7,15 @@ import NotificationBell from "@/components/notification-bell"
 import { vapidPublicKey } from "@/lib/backend/push"
 import PortalNav, { type NavItem } from "@/components/portal-nav"
 import OfflineSync from "@/components/offline-sync"
+import Jarvis from "@/components/jarvis"
+import { aiOn, loadAiSettings } from "@/lib/ai/who"
 
 /** Branded frame for the employee and customer areas. */
-export default async function PortalShell({ org, title, subtitle, items, root, preview, acting = null, canSwitch, children }: {
-  org: Org; title: string; subtitle: string; items: NavItem[]; root: string; preview: ViewAs | null; acting?: ViewAs | null; canSwitch: boolean; children: React.ReactNode
+export default async function PortalShell({ org, title, subtitle, items, root, preview, acting = null, viewer = "", canSwitch, children }: {
+  org: Org; title: string; subtitle: string; items: NavItem[]; root: string; preview: ViewAs | null; acting?: ViewAs | null; /** Signed-in user, keeps Jarvis conversations apart on a shared phone. */ viewer?: string; canSwitch: boolean; children: React.ReactNode
 }) {
+  const area = root === "/medarbejder" ? "employee" : "customer"
+  const jarvis = !preview && aiOn(await loadAiSettings(org.id), area)
   const logo = org.logo_url || org.email_logo_url
   const theme = (await cookies()).get("sm_theme")?.value
   const themeClass = theme === "dark" ? " pt-theme-dark" : theme === "light" ? " pt-theme-light" : ""
@@ -34,6 +38,7 @@ export default async function PortalShell({ org, title, subtitle, items, root, p
       <PortalNav items={items} root={root} />
       <div className="pt-body">{children}</div>
       {root === "/medarbejder" && !preview && <OfflineSync />}
+      {jarvis && <Jarvis area={area} storeKey={`${org.id}:${acting?.id ?? viewer}`} />}
     </div>
   )
 }

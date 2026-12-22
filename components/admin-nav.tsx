@@ -4,7 +4,7 @@ import Link from "next/link"
 import { useEffect, useState } from "react"
 import { usePathname } from "next/navigation"
 import NotificationBell from "@/components/notification-bell"
-import { Award, Gauge, FolderLock, GraduationCap, PiggyBank, Wallet, Zap, CalendarClock, MessagesSquare, BarChart3, Building2, Eye, CalendarDays, CalendarOff, ClipboardCheck, Clock, Contact, ListChecks, MessageCircleWarning, PackageOpen, ExternalLink, FileSignature, Globe, Kanban, LayoutDashboard, LogOut, Mail, MapPin, Menu, Receipt, Search, Settings, ShieldCheck, Users, X } from "lucide-react"
+import { Sparkles, Award, Gauge, FolderLock, GraduationCap, PiggyBank, Wallet, Zap, CalendarClock, MessagesSquare, BarChart3, Building2, Eye, CalendarDays, CalendarOff, ClipboardCheck, Clock, Contact, ListChecks, MessageCircleWarning, PackageOpen, ExternalLink, FileSignature, Globe, Kanban, LayoutDashboard, LogOut, Mail, MapPin, Menu, Receipt, Search, Settings, ShieldCheck, Users, X } from "lucide-react"
 
 const groups = [
   { title: "Drift", links: [
@@ -37,6 +37,7 @@ const groups = [
     { href: "/admin/dokumenter", label: "Dokumenter", icon: FolderLock },
     { href: "/admin/kurser", label: "Kurser", icon: GraduationCap },
     { href: "/admin/se-som", label: "Se som medarbejder/kunde", icon: Eye },
+    { href: "/admin/jarvis", label: "Jarvis", icon: Sparkles },
     { href: "/admin/automatisering", label: "Automatisering", icon: Zap },
     { href: "/admin/hjemmesider", label: "Hjemmesider og API", icon: Globe },
     { href: "/admin/indstillinger", label: "Indstillinger", icon: Settings },
