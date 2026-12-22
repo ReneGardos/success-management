@@ -62,7 +62,7 @@ export default async function JarvisPage({ searchParams }: { searchParams: Promi
       </div>
       <article className="crm-card" style={{ marginTop: 14 }}>
         <header className="crm-card-head"><div><h2>Data og sikkerhed</h2></div></header>
-        <p style={{ margin: 0 }}>Spørgsmålet og de oplysninger, Jarvis slår op for at svare, sendes via Vercel til AI-leverandøren Anthropic. Det kan være navne, vagter, beskeder og fakturaer. Dør- og alarmkoder sendes aldrig. Selve samtalen gemmes ikke i systemet, kun forbrug og forslag. Husk at nævne AI-leverandørerne i jeres privatlivspolitik og databehandleraftaler.</p>
+        <p style={{ margin: 0 }}>Spørgsmålet og de oplysninger, Jarvis slår op for at svare, sendes via Vercel til AI-leverandøren Anthropic. Det kan være navne, vagter, beskeder og fakturaer. Felterne med dør- og alarmkode sendes aldrig, så skriv koder dér og ikke i andre felter. Selve samtalen gemmes ikke i systemet, kun forbrug og forslag. Husk at nævne AI-leverandørerne i jeres privatlivspolitik og databehandleraftaler.</p>
       </article>
     </main>
   )

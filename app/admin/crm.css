@@ -684,3 +684,10 @@ a.crm-kpi:hover { border-color: color-mix(in srgb, var(--adm-primary) 35%, var(-
 .ng-scroll td:first-child { white-space: normal; min-width: 150px; }
 .ng-bad { color: #B42318; font-weight: 650; }
 .crm-kpi em { font-style: normal; color: var(--crm-faint); font-size: .8rem; }
+
+/* Loading placeholder for admin pages */
+.adm-sk { display: grid; gap: 14px; align-content: start; }
+.adm-sk > div { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.adm-sk i { display: block; border-radius: 14px; background: #E9ECF1; animation: adm-sk 1.3s ease-in-out infinite alternate; }
+@keyframes adm-sk { to { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { .adm-sk i { animation: none; } }

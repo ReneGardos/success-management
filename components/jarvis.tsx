@@ -11,7 +11,7 @@ type Card = { id: string; summary: string; details: string[]; state: "open" | "b
 type Item = { role: "user" | "assistant"; text: string; cards?: Card[]; error?: boolean }
 
 const starters: Record<Area, string[]> = {
-  admin: ["Giv mig dagens briefing", "Hvem er ledig i morgen kl. 8–12?", "Hvilke fakturaer er ikke betalt?", "Lav en tjekliste til et kontor"],
+  admin: ["Giv mig dagens briefing", "Hvordan går det på stederne den sidste måned?", "Hvem er ledig i morgen kl. 8–12?", "Hvilke fakturaer er ikke betalt?", "Lav en tjekliste til et kontor"],
   employee: ["Hvornår skal jeg på arbejde næste gang?", "Hvad skal jeg vide om min næste vagt?", "Hvor mange timer har jeg denne måned?", "Er der ledige vagter?"],
   customer: ["Hvornår kommer I næste gang?", "Hvordan gik det sidste besøg?", "Har vi ubetalte fakturaer?", "Hvad kan vi bestille ekstra?"],
 }

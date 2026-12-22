@@ -4,7 +4,9 @@ import { loadShifts, shiftAddress, shiftName, type Shift } from "@/lib/backend/s
 import { listStaff } from "@/lib/backend/staff"
 import { computePayroll, loadEmployeePay, loadEntries, loadPayrollSettings } from "@/lib/backend/payroll"
 import { displayStatus, invoiceStatusLabels, type InvoiceStatus } from "@/lib/backend/invoices"
-import { copenhagenToIso, dayKey, formatTime, todayLocal } from "@/lib/time"
+import { loadInsights } from "@/lib/backend/insights"
+import { groupVisits, skippedTasks, summarize } from "@/lib/insights"
+import { addDays, copenhagenToIso, dayKey, formatTime, todayLocal } from "@/lib/time"
 import { isClock, isDay, isUuid, mayDo, range, str } from "@/lib/ai/schema"
 import type { ToolDef } from "@/lib/ai/gateway"
 import type { Who } from "@/lib/ai/who"
@@ -54,6 +56,8 @@ const adminTools: ToolDef[] = [
   def("fakturaer", "Fakturaer med beløb og status.", obj({ status: { type: "string", enum: ["alle", "kladde", "ubetalt", "forfalden", "betalt"] } })),
   def("henvendelser", "Seneste henvendelser, tilbudsønsker, kundefeedback og meldte mangler.", obj({ days: { type: "integer", description: "Antal dage tilbage, højst 90" } })),
   def("tilbud", "Seneste tilbud med status og beløb."),
+  def("noegletal", "Målte nøgletal for en periode: besøg gennemført, mødt til tiden, tjekket ind på stedet, opgaver udført, timer mod plan, bedømmelse. Også pr. sted og medarbejder og de opgaver, der oftest springes over.", obj({ days: { type: "integer", description: "Antal dage tilbage, 7 til 90" } })),
+  def("foreslaa_kunde_paa_sted", "Foreslå at koble en kunde på et sted, så kunden kan se besøg og rapporter. Kræver godkendelse.", obj({ location_id: s("Stedets id"), customer_id: s("Kundens id") }, ["location_id", "customer_id"])),
   def("foreslaa_vagter", "Foreslå nye vagter på et sted. Kræver brugerens godkendelse.", obj({ location_id: s("Stedets id"), dates: { type: "array", items: { type: "string" }, description: "Datoer yyyy-mm-dd, højst 31" }, start: s("HH:MM"), end: s("HH:MM"), employee_ids: { type: "array", items: { type: "string" } }, notes: s("Instruktion til vagten") }, ["location_id", "dates", "start", "end"])),
   def("foreslaa_bemanding", "Foreslå at sætte en medarbejder på eller tage en af en vagt. Kræver godkendelse.", obj({ shift_id: s("Vagtens id"), employee_id: s("Medarbejderens id"), mode: { type: "string", enum: ["add", "remove"] } }, ["shift_id", "employee_id", "mode"])),
   def("foreslaa_besked", "Skriv et udkast til en besked til én medarbejder eller én kunde i appens chat. Kræver godkendelse.", obj({ to: { type: "string", enum: ["employee", "customer"] }, id: s("Medarbejderens eller kundens id"), message: s("Hele beskeden") }, ["to", "id", "message"])),
@@ -134,6 +138,28 @@ async function admin(name: string, a: Args, w: Who): Promise<Result> {
     case "tilbud": {
       const { data } = await db.from("quotes").select("quote_number, status, title, recipient_company, recipient_name, total, billing, sent_at, viewed_at, valid_until").eq("org_id", org).order("created_at", { ascending: false }).limit(40)
       return { data: data ?? [] }
+    }
+    case "noegletal": {
+      const days = Math.min(90, Math.max(7, Math.round(Number(a.days)) || 30))
+      const from = copenhagenToIso(addDays(today, -(days - 1)), "00:00")!
+      const [{ visits, items }, names] = await Promise.all([loadInsights(org, from), staffNames()])
+      const pick = (x: ReturnType<typeof summarize>) => ({ besoeg: x.visits, uden_check_in: x.missed, til_tiden_pct: x.onTime, paa_stedet_pct: x.gpsOk, opgaver_udfoert_pct: x.tasks, med_rapport_pct: x.reports, timer: round(x.actualH), planlagt_timer: round(x.plannedH), bedoemmelse_af_5: x.rating === null ? null : round(x.rating), glemte_check_ud: x.autoClosed })
+      return { data: {
+        dage: days, note: "null betyder, at der ikke er data nok. Til tiden er højst 5 min efter start.", samlet: pick(summarize(visits)),
+        steder: [...groupVisits(visits, (v) => [v.locationId ?? "none"])].slice(0, 30).map(([, v]) => ({ sted: v[0].place, ...pick(summarize(v)) })),
+        medarbejdere: [...groupVisits(visits, (v) => v.employees)].slice(0, 30).map(([id, v]) => ({ navn: names.get(id) ?? "Tidligere medarbejder", ...pick(summarize(v)) })),
+        oftest_sprunget_over: skippedTasks(items).slice(0, 8).map((x) => ({ opgave: x.label, ikke_udfoert: x.missed, ud_af: x.total, aarsag: x.why })),
+      } }
+    }
+    case "foreslaa_kunde_paa_sted": {
+      if (!isUuid(a.location_id) || !isUuid(a.customer_id)) return bad("Ugyldigt id.")
+      const [{ data: loc }, { data: c }] = await Promise.all([
+        db.from("locations").select("name, customer_id").eq("org_id", org).eq("id", a.location_id).maybeSingle(),
+        db.from("customers").select("name, company").eq("org_id", org).eq("id", a.customer_id).maybeSingle(),
+      ])
+      if (!loc || !c) return bad("Stedet eller kunden findes ikke.")
+      if (loc.customer_id === a.customer_id) return bad("Kunden er allerede koblet på stedet.")
+      return propose(w, "link_customer", { location_id: a.location_id, customer_id: a.customer_id }, `Kobl ${c.company || c.name} på ${loc.name}`, ["Kunden kan derefter se stedets besøg og rapporter i kundedelen.", ...(loc.customer_id ? ["Erstatter den kunde, der er koblet på nu."] : [])])
     }
     case "foreslaa_vagter": {
       const dates = [...new Set(Array.isArray(a.dates) ? a.dates.filter(isDay) : [])].sort().slice(0, 31)
@@ -321,6 +347,6 @@ export async function runTool(name: string, args: Args, w: Who): Promise<Result>
 
 /** What the person sees while Jarvis looks something up. */
 export const stepLabels: Record<string, string> = {
-  kraever_handling: "Tjekker, hvad der kræver handling", vagter: "Slår vagter op", medarbejdere: "Finder medarbejdere", ledige_medarbejdere: "Ser, hvem der er ledig", fravaer: "Tjekker fravær", timer_og_loen: "Regner timer og løn", steder: "Slår steder op", kunder: "Finder kunder", fakturaer: "Gennemgår fakturaer", henvendelser: "Læser henvendelser", tilbud: "Gennemgår tilbud",
+  kraever_handling: "Tjekker, hvad der kræver handling", vagter: "Slår vagter op", medarbejdere: "Finder medarbejdere", ledige_medarbejdere: "Ser, hvem der er ledig", fravaer: "Tjekker fravær", timer_og_loen: "Regner timer og løn", steder: "Slår steder op", kunder: "Finder kunder", fakturaer: "Gennemgår fakturaer", noegletal: "Regner nøgletal", henvendelser: "Læser henvendelser", tilbud: "Gennemgår tilbud",
   mine_vagter: "Slår dine vagter op", vagt_detaljer: "Læser om vagten", ledige_vagter: "Finder ledige vagter", mine_timer: "Tæller dine timer", mit_fravaer: "Tjekker dit fravær", mine_besoeg: "Slår jeres besøg op", mine_rapporter: "Læser rapporter", mine_fakturaer: "Finder jeres fakturaer", ydelser: "Finder ydelser",
 }

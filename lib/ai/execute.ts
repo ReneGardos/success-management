@@ -91,6 +91,16 @@ export async function execute(kind: string, p: P, w: Who): Promise<Done> {
       revalidatePath("/admin/steder", "layout")
       return error || !data?.length ? { ok: false, message: "Stedet blev ikke opdateret." } : { ok: true, message: "Stedet er opdateret." }
     }
+    case "link_customer": {
+      const [{ data: loc }, { data: c }] = await Promise.all([
+        db.from("locations").select("id").eq("org_id", w.org.id).eq("id", String(p.location_id)).maybeSingle(),
+        db.from("customers").select("id").eq("org_id", w.org.id).eq("id", String(p.customer_id)).maybeSingle(),
+      ])
+      if (!loc || !c) return { ok: false, message: "Stedet eller kunden findes ikke." }
+      const { error } = await db.from("locations").update({ customer_id: c.id, updated_at: new Date().toISOString() }).eq("org_id", w.org.id).eq("id", loc.id)
+      revalidatePath("/admin", "layout")
+      return error ? { ok: false, message: "Kunden blev ikke koblet på." } : { ok: true, message: "Kunden er koblet på stedet." }
+    }
     case "request_absence": return viaForm(requestAbsence, form(p), "fravaer", "Fraværet er meldt til kontoret.")
     case "request_supply": return viaForm(requestSupply, form({ message: p.message, location_id: p.location_id, urgent: p.urgent ? "on" : "" }), "mangler", "Kontoret har fået besked.")
     case "claim_shift": return claimShift(String(p.id))
