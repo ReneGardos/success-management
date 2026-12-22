@@ -29,8 +29,8 @@ export default async function QrSign({ params }: { params: Promise<{ id: string 
       <article className="qr-sheet" style={{ ["--qr" as string]: org.color_primary }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {logo ? <img src={logo} alt={org.name} className="qr-logo" /> : <strong className="qr-org">{org.name}</strong>}
-        <h1>Tjek ind her</h1>
-        <p>Scan koden med telefonens kamera, når du starter rengøringen.</p>
+        <h1>Tjek ind og ud her</h1>
+        <p>Scan koden med telefonens kamera, når du starter, og når du er færdig.</p>
         <div className="qr-code" dangerouslySetInnerHTML={{ __html: qrSvg(url, { color: org.color_primary, margin: 2 }) }} />
         <h2>{loc.name}</h2>
         <p className="qr-addr">{loc.address}</p>

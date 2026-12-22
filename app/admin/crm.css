@@ -644,3 +644,37 @@ a.crm-kpi:hover { border-color: color-mix(in srgb, var(--adm-primary) 35%, var(-
   .crm-kpi-foot small { flex-basis: 100%; }
   .crm-delta { font-size: .7rem; padding: 2px 7px; margin-left: 0 !important; }
 }
+
+/* ---------- Map for check-in point (22-12-2026) ---------- */
+.gf { display: grid; gap: 10px; margin: 12px 0 18px; }
+.gf-search { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.gf-search input { min-width: 0; min-height: 42px; padding: 0 12px; border: 1px solid var(--crm-line); border-radius: 10px; background: #fff; }
+.gf-search button { display: inline-flex; align-items: center; gap: 6px; min-height: 42px; padding: 0 16px; border: 1px solid var(--crm-line); border-radius: 10px; background: #fff; font-weight: 600; cursor: pointer; }
+.gf-hits { list-style: none; margin: 0; padding: 0; border: 1px solid var(--crm-line); border-radius: 10px; overflow: hidden; }
+.gf-hits button { width: 100%; padding: 11px 12px; border: 0; border-bottom: 1px solid var(--crm-line-soft); background: #fff; text-align: left; font: inherit; font-size: .88rem; cursor: pointer; }
+.gf-hits li:last-child button { border-bottom: 0; }
+.gf-hits button:hover { background: #F5F6F8; }
+.gf-map { position: relative; height: 300px; overflow: hidden; border-radius: 14px; border: 1px solid var(--crm-line); background: #E8EAED; touch-action: none; cursor: grab; user-select: none; }
+.gf-map:active { cursor: grabbing; }
+.gf-map img { position: absolute; left: 0; top: 0; max-width: none; width: 256px; height: 256px; pointer-events: none; }
+.gf-ring { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); border-radius: 50%; border: 2px solid var(--adm-primary); background: color-mix(in srgb, var(--adm-primary) 16%, transparent); pointer-events: none; }
+.gf-pin { position: absolute; left: 50%; top: 50%; width: 34px; height: 34px; transform: translate(-50%, -92%); color: #fff; fill: var(--adm-primary); stroke-width: 1.6; pointer-events: none; }
+.gf-zoom { position: absolute; right: 10px; top: 10px; display: grid; gap: 6px; }
+.gf-zoom button { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--crm-line); background: #fff; cursor: pointer; }
+.gf-osm { position: absolute; right: 0; bottom: 0; padding: 2px 6px; background: rgba(255, 255, 255, .85); font-size: .7rem; color: #344054; }
+.gf-foot { display: grid; grid-template-columns: 1fr auto; gap: 14px; align-items: end; }
+.gf-foot label { display: grid; grid-template-columns: auto 1fr; gap: 2px 6px; font-size: .88rem; }
+.gf-foot input { grid-column: 1 / -1; width: 100%; accent-color: var(--adm-primary); min-height: 28px; }
+.gf-foot button:disabled { opacity: .5; }
+.gf-msg { margin: 0; font-size: .88rem; color: var(--crm-faint); }
+.task-photo { display: inline-flex; align-items: center; gap: 6px; font-size: .82rem; white-space: nowrap; }
+@media (max-width: 560px) { .gf-foot { grid-template-columns: 1fr; } }
+
+/* ---------- Key figures ---------- */
+.ng-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.ng-scroll { overflow-x: auto; }
+.ng-scroll .crm-table { min-width: 640px; }
+.ng-scroll td, .ng-scroll th { white-space: nowrap; }
+.ng-scroll td:first-child { white-space: normal; min-width: 150px; }
+.ng-bad { color: #B42318; font-weight: 650; }
+.crm-kpi em { font-style: normal; color: var(--crm-faint); font-size: .8rem; }

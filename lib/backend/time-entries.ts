@@ -1,4 +1,5 @@
 import { createAdminClient } from "@/lib/supabase/admin"
+import { allowedDistance } from "@/lib/geo"
 
 export type TimeEntry = {
   id: string
@@ -9,6 +10,9 @@ export type TimeEntry = {
   check_in_distance_m: number | null
   check_out_distance_m: number | null
   check_in_accuracy_m: number | null
+  check_out_accuracy_m: number | null
+  check_in_reason: string | null
+  checklist_skipped_reason: string | null
   note: string | null
   job: { title: string | null; customer_name: string | null; address: string | null; scheduled_start: string | null; scheduled_end: string | null; location: { name: string; address: string; radius_m: number } | null } | null
 }
@@ -30,6 +34,6 @@ export async function loadTimeEntries(orgId: string, fromIso: string, toIso: str
 export const entryDurationMs = (e: TimeEntry) => (e.check_out_at ? new Date(e.check_out_at).getTime() : Date.now()) - new Date(e.check_in_at).getTime()
 export const entryPlace = (e: TimeEntry) => e.job?.location?.name ?? e.job?.title ?? e.job?.customer_name ?? "Uden vagt"
 export function entryFarAway(e: TimeEntry) {
-  const radius = e.job?.location?.radius_m ?? 200
-  return (e.check_in_distance_m ?? 0) > radius || (e.check_out_distance_m ?? 0) > radius
+  const radius = e.job?.location?.radius_m
+  return (e.check_in_distance_m ?? 0) > allowedDistance(radius, e.check_in_accuracy_m) || (e.check_out_distance_m ?? 0) > allowedDistance(radius, e.check_out_accuracy_m)
 }

@@ -3,6 +3,7 @@ import { AlertTriangle, ChevronLeft, ChevronRight, Download } from "lucide-react
 import { requireRolePage } from "@/lib/auth-guard"
 import { listStaff } from "@/lib/backend/staff"
 import { entryDurationMs, entryFarAway, entryPlace, loadTimeEntries } from "@/lib/backend/time-entries"
+import { metres } from "@/lib/geo"
 import { addDays, copenhagenToIso, dayKey, formatDuration, formatTime, mondayOf, todayLocal, weekNumber } from "@/lib/time"
 import { approveEntries, closeEntry, correctEntry } from "./actions"
 
@@ -97,10 +98,13 @@ export default async function HoursPage({ searchParams }: { searchParams: Promis
                 {(e as unknown as { auto_closed_at: string | null }).auto_closed_at && <span className="admin-badge status-new">Automatisk tjekket ud</span>}
                 {(e as unknown as { synced_late: boolean }).synced_late && <span className="admin-badge" title="Registreret uden net og sendt senere">Sendt uden net</span>}
                 {(e as unknown as { method: string }).method === "qr" && <span className="admin-badge status-won">QR</span>}
-                {entryFarAway(e) && <span className="admin-badge status-new"><AlertTriangle className="size-3 inline" aria-hidden="true" /> {Math.max(e.check_in_distance_m ?? 0, e.check_out_distance_m ?? 0)} m fra stedet</span>}
+                {entryFarAway(e) && <span className="admin-badge status-new"><AlertTriangle className="size-3 inline" aria-hidden="true" /> {metres(Math.max(e.check_in_distance_m ?? 0, e.check_out_distance_m ?? 0))} fra stedet</span>}
+                {e.checklist_skipped_reason && <span className="admin-badge status-new">Uden tjekliste</span>}
               </summary>
               <div className="admin-location-body">
                 <p className="admin-form-hint">Ind: {e.check_in_distance_m !== null ? `${e.check_in_distance_m} m fra stedet` : "ingen position"}{e.check_in_accuracy_m ? ` (GPS ±${Math.round(e.check_in_accuracy_m)} m)` : ""} · Ud: {e.check_out_at ? (e.check_out_distance_m !== null ? `${e.check_out_distance_m} m fra stedet` : "ingen position") : "ikke tjekket ud"}</p>
+                {e.check_in_reason && <p className="admin-job-notes is-employee">Forklaring ved check-in: {e.check_in_reason}</p>}
+                {e.checklist_skipped_reason && <p className="admin-job-notes is-employee">Tjekliste ikke gennemgået: {e.checklist_skipped_reason}</p>}
                 {e.note && <p className="admin-job-notes is-employee">{e.note}</p>}
                 <form action={correctEntry} className="admin-form-grid">
                   <input type="hidden" name="id" value={e.id} />

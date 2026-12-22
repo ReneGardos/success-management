@@ -45,7 +45,7 @@ export async function updateTask(formData: FormData) {
   const id = text(formData, "id", 64)
   const db = createAdminClient()
   if (formData.get("delete") === "1") await db.from("location_tasks").delete().eq("org_id", org.id).eq("id", id)
-  else await db.from("location_tasks").update({ label: text(formData, "label"), area: text(formData, "area", 60) || null, position: Number(text(formData, "position", 6)) || 0 }).eq("org_id", org.id).eq("id", id)
+  else await db.from("location_tasks").update({ label: text(formData, "label"), area: text(formData, "area", 60) || null, position: Number(text(formData, "position", 6)) || 0, requires_photo: formData.get("requires_photo") === "on" }).eq("org_id", org.id).eq("id", id)
   revalidatePath("/admin/steder", "layout")
 }
 

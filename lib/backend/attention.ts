@@ -1,5 +1,6 @@
 import { createAdminClient } from "@/lib/supabase/admin"
 import { loadOpenEntries } from "@/lib/backend/attendance"
+import { allowedDistance, metres } from "@/lib/geo"
 import { addDays, copenhagenToIso, todayLocal } from "@/lib/time"
 
 export type Attention = { key: string; tone: "bad" | "warn" | "info"; title: string; sub: string; href: string; entryId?: string; plannedEnd?: string | null }
@@ -17,7 +18,7 @@ export async function loadAttention(orgId: string): Promise<Attention[]> {
   const [open, { data: upcoming }, { data: far }, { data: worked }, { data: feedback }, { data: supply }, { data: locations }, { data: tasks }, { data: unapproved }] = await Promise.all([
     loadOpenEntries(orgId),
     db.from("jobs").select("id, title, customer_name, scheduled_start, max_staff, location:locations(name)").eq("org_id", orgId).neq("status", "cancelled").gte("scheduled_start", now).lt("scheduled_start", weekAhead).order("scheduled_start").limit(300),
-    db.from("time_entries").select("id, employee_id, check_in_at, check_in_distance_m, check_in_lat, method, job:jobs(location:locations(name, radius_m))").eq("org_id", orgId).is("approved_at", null).gte("check_in_at", copenhagenToIso(addDays(today, -7), "00:00")!).order("check_in_at", { ascending: false }).limit(300),
+    db.from("time_entries").select("id, employee_id, check_in_at, check_in_distance_m, check_in_accuracy_m, check_in_reason, check_in_lat, method, job:jobs(location:locations(name, radius_m))").eq("org_id", orgId).is("approved_at", null).gte("check_in_at", copenhagenToIso(addDays(today, -7), "00:00")!).order("check_in_at", { ascending: false }).limit(300),
     db.from("jobs").select("id, title, customer_name, scheduled_start, location:locations(name)").eq("org_id", orgId).in("status", ["in_progress", "completed"]).gte("scheduled_start", threeDaysAgo).lt("scheduled_start", now).order("scheduled_start", { ascending: false }).limit(200),
     db.from("customer_feedback").select("id, message, created_at, location:locations(name)").eq("org_id", orgId).eq("status", "open").order("created_at", { ascending: false }).limit(5),
     db.from("supply_requests").select("id, message, urgent, location:locations(name)").eq("org_id", orgId).neq("status", "done").order("urgent", { ascending: false }).limit(5),
@@ -49,10 +50,15 @@ export async function loadAttention(orgId: string): Promise<Attention[]> {
   // 3) Check-ins far from the location or without GPS (not yet approved)
   const odd = (far ?? []).filter((e) => {
     if (e.method === "qr") return false
-    const radius = ((e.job as unknown as { location: { radius_m: number } | null } | null)?.location?.radius_m ?? 200) + 150
-    return e.check_in_lat === null || (e.check_in_distance_m !== null && Number(e.check_in_distance_m) > radius)
+    const radius = (e.job as unknown as { location: { radius_m: number } | null } | null)?.location?.radius_m
+    return e.check_in_lat === null || (e.check_in_distance_m !== null && Number(e.check_in_distance_m) > allowedDistance(radius, e.check_in_accuracy_m as number | null))
   })
-  for (const e of odd.slice(0, 3)) out.push({ key: `far-${e.id}`, tone: "warn", title: `${name.get(String(e.employee_id)) ?? "En medarbejder"}: ${e.check_in_lat === null ? "check-in uden GPS" : `check-in ${e.check_in_distance_m} m fra stedet`}`, sub: `${(e.job as unknown as { location: { name: string } | null } | null)?.location?.name ?? "Vagt"} · ${day(String(e.check_in_at))} kl. ${time(String(e.check_in_at))}`, href: "/admin/timer" })
+  for (const e of odd.slice(0, 3)) out.push({ key: `far-${e.id}`, tone: "warn", title: `${name.get(String(e.employee_id)) ?? "En medarbejder"}: ${e.check_in_lat === null ? "check-in uden GPS" : `check-in ${metres(Number(e.check_in_distance_m))} fra stedet`}`, sub: `${(e.job as unknown as { location: { name: string } | null } | null)?.location?.name ?? "Vagt"} · ${day(String(e.check_in_at))} kl. ${time(String(e.check_in_at))}${e.check_in_reason ? ` · “${e.check_in_reason}”` : ""}`, href: "/admin/timer" })
+
+  // 3b) Shifts the last 7 days that ended without anybody checking in
+  const { data: past } = await db.from("jobs").select("id, title, customer_name, scheduled_start, location:locations(name), entries:time_entries(id)").eq("org_id", orgId).eq("status", "scheduled").gte("scheduled_start", copenhagenToIso(addDays(today, -7), "00:00")!).lt("scheduled_end", now).order("scheduled_start", { ascending: false }).limit(200)
+  const missed = (past ?? []).filter((j) => !((j.entries as unknown as unknown[] | null) ?? []).length)
+  if (missed.length) out.push({ key: "missed", tone: "bad", title: `${missed.length} vagt${missed.length === 1 ? "" : "er"} uden check-in`, sub: `Seneste 7 dage: ${missed.slice(0, 3).map((j) => `${place(j)} ${day(String(j.scheduled_start))}`).join(" · ")}`, href: "/admin/noegletal?dage=7" })
 
   // 4) Worked shifts without a submitted report
   const wIds = (worked ?? []).map((j) => String(j.id))

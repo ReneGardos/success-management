@@ -4,13 +4,12 @@ import { useRef, useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
 import { ChevronsRight, Loader2 } from "lucide-react"
 import { checkIn } from "@/app/medarbejder/actions"
-import { clock, enqueue, looksOffline } from "@/lib/offline-queue"
+import { clock, enqueue, looksOffline, type Pos } from "@/lib/offline-queue"
+import { bestPosition } from "@/lib/position"
 
-function position(): Promise<{ lat: number; lng: number; accuracy: number } | null> {
-  return new Promise((resolve) => {
-    if (!navigator.geolocation) return resolve(null)
-    navigator.geolocation.getCurrentPosition((p) => resolve({ lat: p.coords.latitude, lng: p.coords.longitude, accuracy: p.coords.accuracy }), () => resolve(null), { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 })
-  })
+const reasons = {
+  far: ["Jeg står ved stedet – GPS rammer forkert", "Jeg henter nøgle eller udstyr først", "Vagten er flyttet til en anden adresse"],
+  nogps: ["Jeg står ved stedet, men GPS virker ikke", "Jeg vil ikke dele min placering", "Telefonen har dårlig dækning"],
 }
 
 /** "Slide to check in" – hard to trigger by accident in a pocket, quick on purpose. Keyboard: Enter/Space. */
@@ -22,14 +21,16 @@ export default function SlideCheckIn({ jobId, label = "Skub for at tjekke ind" }
   const [pending, start] = useTransition()
   const [msg, setMsg] = useState("")
   const [queuedAt, setQueuedAt] = useState("")
+  const [ask, setAsk] = useState<{ kind: "far" | "nogps"; pos: Pos } | null>(null)
+  const [other, setOther] = useState("")
   const max = () => (track.current ? track.current.clientWidth - 56 : 200)
 
-  function fire() {
+  function fire(reason?: string, known?: Pos) {
     setX(max())
     start(async () => {
       const at = new Date().toISOString()
       setMsg("Finder din position…")
-      const pos = await position()
+      const pos = reason ? known ?? null : (await bestPosition()).pos
       const park = async () => {
         await enqueue({ type: "checkin", jobId, pos, at })
         navigator.vibrate?.(40)
@@ -38,8 +39,9 @@ export default function SlideCheckIn({ jobId, label = "Skub for at tjekke ind" }
       }
       try {
         if (navigator.onLine === false) return await park()
-        const r = await checkIn(jobId, pos)
+        const r = await checkIn(jobId, pos, undefined, reason)
         setMsg(r.message)
+        setAsk(r.needsReason ? { kind: r.needsReason, pos } : null)
         if (r.ok) { navigator.vibrate?.(40); router.refresh() } else setX(0)
       } catch (e) {
         if (looksOffline(e)) await park().catch(() => { setMsg("Kunne ikke tjekke ind. Prøv igen."); setX(0) })
@@ -48,6 +50,19 @@ export default function SlideCheckIn({ jobId, label = "Skub for at tjekke ind" }
     })
   }
   if (queuedAt) return <div className="slide-wrap"><p className="geo is-far"><span><strong>Check-in kl. {clock(queuedAt)} venter på net</strong><small>Det er gemt på telefonen og sendes automatisk. Du kan gå i gang.</small></span></p></div>
+  if (ask) return (
+    <div className="slide-wrap">
+      <div className="why" role="group" aria-label="Årsag">
+        <strong>{pending ? "Tjekker ind…" : msg}</strong>
+        {reasons[ask.kind].map((r) => <button key={r} type="button" disabled={pending} onClick={() => fire(r, ask.pos)}>{r}</button>)}
+        <div className="why-other">
+          <input value={other} onChange={(e) => setOther(e.target.value)} maxLength={200} placeholder="Anden årsag" aria-label="Anden årsag" />
+          <button type="button" disabled={pending || other.trim().length < 3} onClick={() => fire(other.trim(), ask.pos)}>Tjek ind</button>
+        </div>
+        <button type="button" className="why-again" disabled={pending} onClick={() => { setAsk(null); setMsg(""); setX(0) }}>Prøv at finde min position igen</button>
+      </div>
+    </div>
+  )
   return (
     <div className="slide-wrap">
       <div ref={track} className={`slide${pending ? " is-busy" : ""}`} style={{ ["--x" as string]: `${x}px` }}>

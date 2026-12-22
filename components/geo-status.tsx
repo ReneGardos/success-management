@@ -2,10 +2,9 @@
 
 import { useEffect, useRef, useState } from "react"
 import { LocateFixed, MapPinOff, Navigation } from "lucide-react"
-import { distanceMeters } from "@/lib/geo"
+import { allowedDistance, distanceMeters, metres } from "@/lib/geo"
 
 type State = "idle" | "asking" | "ok" | "denied" | "unavailable"
-const metres = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(1).replace(".", ",")} km` : `${m} m`)
 
 /**
  * Live "how far am I from the location" line above the check-in slider.
@@ -49,7 +48,7 @@ export default function GeoStatus({ lat, lng, radius, address, required }: { lat
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  if (state === "idle") return <button type="button" className="geo geo-ask" onClick={start}><LocateFixed className="size-5" /> <span><strong>Slå placering til</strong><small>Så kan vi se, at du står ved stedet, når du tjekker ind.</small></span></button>
+  if (state === "idle") return <button type="button" className="geo geo-ask" onClick={start}><LocateFixed className="size-5" /> <span><strong>Slå placering til</strong><small>Din position gemmes kun, når du tjekker ind og ud – du bliver ikke fulgt undervejs.</small></span></button>
   if (state === "asking") return <p className="geo"><LocateFixed className="size-5 animate-pulse" /> <span><strong>Finder din position…</strong><small>Sig ja, hvis telefonen spørger om adgang til placering.</small></span></p>
   if (state === "denied") return (
     <div className="geo is-far">
@@ -63,13 +62,13 @@ export default function GeoStatus({ lat, lng, radius, address, required }: { lat
   )
   if (state === "unavailable") return <p className="geo is-far"><MapPinOff className="size-5" /> <span><strong>Kunne ikke finde din position</strong><small>Gå udenfor eller hen til et vindue, og prøv igen. <button type="button" className="geo-retry" onClick={start}>Prøv igen</button></small></span></p>
   if (!fix || fix.d === null) return <p className="geo is-near"><LocateFixed className="size-5" /> <span><strong>Din position er fundet</strong><small>Nøjagtighed ±{fix?.acc ?? "?"} m. Positionen gemmes, når du tjekker ind.</small></span></p>
-  const near = fix.d <= radius + Math.min(150, fix.acc)
+  const near = fix.d <= allowedDistance(radius, fix.acc)
   return (
     <p className={`geo ${near ? "is-near" : "is-far"}`}>
       {near ? <LocateFixed className="size-5" /> : <Navigation className="size-5" />}
       <span>
         <strong>{near ? `Du er ved stedet (${metres(fix.d)})` : `Du er ${metres(fix.d)} fra stedet`}</strong>
-        <small>{near ? `Klar til check-in · nøjagtighed ±${fix.acc} m` : `Tjek ind, når du er fremme${address ? ` på ${address}` : ""}. ${required ? "Her kan du først tjekke ind, når du er fremme." : "Tjekker du ind herfra, får kontoret besked."}`}</small>
+        <small>{near ? `Klar til check-in · nøjagtighed ±${fix.acc} m` : `Tjek ind, når du er fremme${address ? ` på ${address}` : ""}. ${required ? "Her kan du først tjekke ind, når du er fremme." : "Tjekker du ind herfra, spørger vi om årsagen."}`}</small>
       </span>
     </p>
   )

@@ -6,9 +6,10 @@ import { CloudOff, Loader2, RefreshCw } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 import { clock, dequeue, looksOffline, queued, QUEUE_EVENT, type Stored } from "@/lib/offline-queue"
 import { checkIn, checkOut } from "@/app/medarbejder/actions"
+import { finishShift } from "@/app/medarbejder/tjek-ud/actions"
 import { registerShiftPhoto, shiftUploadTarget } from "@/app/medarbejder/rapport/actions"
 
-const label = (i: Stored) => (i.type === "checkin" ? `Check-in kl. ${clock(i.at)}` : i.type === "checkout" ? `Check-ud kl. ${clock(i.at)}` : "Billede")
+const label = (i: Stored) => (i.type === "checkin" ? `Check-in kl. ${clock(i.at)}` : i.type === "checkout" || i.type === "finish" ? `Check-ud kl. ${clock(i.at)}` : "Billede")
 
 /** Sends one queued item. Returns "sent", "rejected: reason" or throws when there is still no connection. */
 async function send(i: Stored): Promise<string> {
@@ -18,6 +19,10 @@ async function send(i: Stored): Promise<string> {
   }
   if (i.type === "checkout") {
     const r = await checkOut(i.entryId, i.pos, i.note, i.done, { km: i.km, breakMin: i.breakMin, at: i.at })
+    return r.ok ? "sent" : `rejected: ${r.message}`
+  }
+  if (i.type === "finish") {
+    const r = await finishShift(i.payload, i.pos, i.at)
     return r.ok ? "sent" : `rejected: ${r.message}`
   }
   const target = await shiftUploadTarget(i.jobId)

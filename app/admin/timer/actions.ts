@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache"
 import { requireRoleAction } from "@/lib/auth-guard"
 import { createAdminClient } from "@/lib/supabase/admin"
-import { copenhagenToIso } from "@/lib/time"
+import { addDays, copenhagenToIso } from "@/lib/time"
 
 /** Admin closes or corrects a time entry (e.g. employee forgot to check out). */
 export async function correctEntry(formData: FormData) {
@@ -14,7 +14,8 @@ export async function correctEntry(formData: FormData) {
   const checkOut = String(formData.get("check_out") ?? "")
   if (!id || !date || !checkIn) return
   const inIso = copenhagenToIso(date, checkIn)
-  const outIso = checkOut ? copenhagenToIso(date, checkOut) : null
+  // A night shift ends the day after it started.
+  const outIso = checkOut ? copenhagenToIso(checkOut < checkIn ? addDays(date, 1) : date, checkOut) : null
   const note = String(formData.get("note") ?? "").trim()
   const km = Math.max(0, Number(String(formData.get("km") ?? "0").replace(",", ".")) || 0)
   const breakMin = Math.max(0, Math.min(240, Math.round(Number(formData.get("break_min") ?? 0)) || 0))
