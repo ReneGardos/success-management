@@ -52,7 +52,7 @@ export default async function AdminDashboard() {
   const weekStart = mondayOf(today)
   const eightWeeksAgo = addDays(weekStart, -7 * 7)
 
-  const [requests, views, quotes, leads, entries, mails, { shifts: todayShifts }, { staff }, openEntriesRes, openShiftsRes, invoicesRes, supplyRes, feedbackRes] = await Promise.all([
+  const [requests, views, quotes, leads, entries, mails, { shifts: todayShifts }, { staff }, openEntriesRes, openShiftsRes, invoicesRes, supplyRes, feedbackRes, attention] = await Promise.all([
     db.from("contact_requests").select("id, name, company, created_at, status").eq("org_id", orgId).gte("created_at", since60).order("created_at", { ascending: false }).limit(2000),
     db.from("page_views").select("path, referrer_host, visitor_hash, created_at").eq("org_id", orgId).gte("created_at", since60).limit(50000),
     db.from("quotes").select("id, quote_number, status, total, billing, recipient_company, recipient_name, created_at, sent_at, viewed_at, accepted_at").eq("org_id", orgId).order("created_at", { ascending: false }).limit(1000),
@@ -66,8 +66,8 @@ export default async function AdminDashboard() {
     db.from("invoices").select("total, due_date").eq("org_id", orgId).eq("status", "sent").limit(5000),
     db.from("supply_requests").select("urgent").eq("org_id", orgId).neq("status", "done").limit(1000),
     db.from("customer_feedback").select("id", { count: "exact", head: true }).eq("org_id", orgId).eq("status", "open"),
+    loadAttention(orgId).catch(() => []),
   ])
-  const attention = await loadAttention(orgId).catch(() => [])
   const openSupply = supplyRes.data ?? []
   const unpaidInvoices = invoicesRes.data ?? []
   const outstanding = unpaidInvoices.reduce((s, i) => s + Number(i.total), 0)

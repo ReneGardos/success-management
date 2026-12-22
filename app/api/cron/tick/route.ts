@@ -3,6 +3,7 @@ import { createHash, timingSafeEqual } from "node:crypto"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { sweepMissedStarts, sweepOpenEntries } from "@/lib/backend/attendance"
 import { AiError, MODEL_FAST, MODEL_SMART, pingModel } from "@/lib/ai/gateway"
+import { selfTest } from "@/lib/ai/selftest"
 
 export const dynamic = "force-dynamic"
 export const maxDuration = 60
@@ -35,6 +36,8 @@ export async function GET(request: Request) {
     return NextResponse.json({ ok: probe.every((x) => x.ok), probe })
   }
   const { data: orgs } = await db.from("organizations").select("id, name").eq("active", true)
+  // ?ai=2: runs every read-only lookup Jarvis has, and reports only whether it worked. Nothing is changed and no data is returned.
+  if (new URL(request.url).searchParams.get("ai") === "2") return NextResponse.json({ ok: true, lookups: await selfTest((orgs ?? []).map((o) => String(o.id))) })
   const result = { reminded: 0, escalated: 0, closed: 0, nudged: 0, missed: 0 }
   for (const org of orgs ?? []) {
     const r = await sweepOpenEntries({ id: String(org.id), name: String(org.name) }).catch(() => null)

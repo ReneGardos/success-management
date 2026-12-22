@@ -58,14 +58,16 @@ export async function loadAttention(orgId: string): Promise<Attention[]> {
   // 4a) Staffed shifts that should have started, but where nobody has checked in
   const { data: silent } = await db.from("jobs").select("id, title, customer_name, scheduled_start, location:locations(name)").eq("org_id", orgId).eq("status", "scheduled").gte("scheduled_start", copenhagenToIso(addDays(today, -14), "00:00")!).lt("scheduled_start", new Date(Date.now() - 15 * 60000).toISOString()).order("scheduled_start", { ascending: false }).limit(200)
   const silentIds = (silent ?? []).map((j) => String(j.id))
-  const { data: silentStaff } = silentIds.length ? await db.from("job_assignments").select("job_id, employee_id").eq("org_id", orgId).in("job_id", silentIds) : { data: [] }
-  const { data: silentEntries } = silentIds.length ? await db.from("time_entries").select("job_id").eq("org_id", orgId).in("job_id", silentIds) : { data: [] }
+  const [{ data: silentStaff }, { data: silentEntries }] = silentIds.length ? await Promise.all([
+    db.from("job_assignments").select("job_id, employee_id").eq("org_id", orgId).in("job_id", silentIds),
+    db.from("time_entries").select("job_id").eq("org_id", orgId).in("job_id", silentIds),
+  ]) : [{ data: [] }, { data: [] }]
   const started = new Set((silentEntries ?? []).map((e) => String(e.job_id)))
   const missed = (silent ?? []).filter((j) => !started.has(String(j.id)) && (silentStaff ?? []).some((a) => String(a.job_id) === String(j.id)))
   const missedToday = missed.filter((j) => new Date(String(j.scheduled_start)).toLocaleDateString("sv-SE", { timeZone: "Europe/Copenhagen" }) === today)
   for (const j of missedToday.slice(0, 3)) out.push({ key: `silent-${j.id}`, tone: "bad", title: `Ingen har tjekket ind: ${place(j)}`, sub: `Skulle starte i dag kl. ${time(String(j.scheduled_start))}`, href: `/admin/vagtplan?visning=tavle&dato=${today}&vagt=${j.id}#folk` })
   const earlier = missed.length - missedToday.length
-  if (earlier > 0) { const f = missed.find((j) => !missedToday.includes(j))!; out.push({ key: "silent-old", tone: "warn", title: `${earlier} vagt${earlier === 1 ? "" : "er"} uden check-in de sidste 14 dage`, sub: `Senest ${place(f)} ${day(String(f.scheduled_start))}. Timerne mangler i lønnen.`, href: `/admin/vagtplan?visning=tavle&dato=${dayKey(String(f.scheduled_start))}` }) }
+  if (earlier > 0) { const f = missed.find((j) => !missedToday.includes(j))!; out.push({ key: "silent-old", tone: "warn", title: `${earlier} vagt${earlier === 1 ? "" : "er"} uden check-in de sidste 14 dage`, sub: `Senest ${place(f)} ${day(String(f.scheduled_start))}. Timerne mangler i lønnen.`, href: "/admin/noegletal?dage=30" }) }
 
   // 4) Worked shifts without a submitted report
   const wIds = (worked ?? []).map((j) => String(j.id))

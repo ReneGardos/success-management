@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { AiError, askModel, MODEL_FAST, MODEL_SMART, type Msg } from "@/lib/ai/gateway"
 import { cleanHistory, parseArgs, str } from "@/lib/ai/schema"
+import { basics } from "@/lib/ai/basics"
 import { systemPrompt } from "@/lib/ai/prompt"
 import { runTool, stepLabels, toolsFor, type Proposal } from "@/lib/ai/tools"
 import { aiOn, loadAiSettings, monthUsage, whoAsks, type Who } from "@/lib/ai/who"
@@ -66,10 +67,17 @@ export async function POST(request: Request) {
           : e instanceof AiError && e.code === "credit" ? "AI-kontoen hos Vercel mangler kredit eller betalingskort."
           : e instanceof AiError && e.code === "busy" ? "AI-tjenesten har travlt. Prøv igen om lidt."
           : deadline.aborted ? "Det tog for lang tid. Prøv med et mere afgrænset spørgsmål." : "Noget gik galt. Prøv igen."
+        // The model is out of reach: still give the facts, taken straight from the database.
+        if (e instanceof AiError && e.code !== "other" && !proposals) {
+          const facts = await basics(w).catch(() => "")
+          if (facts) send({ t: "text", text: `${facts}\n\n*${w.area === "admin" ? msg : "Jeg kan ikke svare på spørgsmål lige nu"}${w.area === "admin" ? " Derfor viser jeg kun det vigtigste fra jeres data." : ". Skriv til kontoret under Beskeder."}*` })
+          if (facts) return
+        }
         send({ t: "error", text: w.area === "admin" || !(e instanceof AiError) || e.code === "busy" ? msg : "Jarvis er ikke klar lige nu. Skriv til kontoret i stedet." })
+      } finally {
+        if (total.input || total.output) await createAdminClient().from("ai_usage").insert({ org_id: w.org.id, user_id: w.ctx.user.id, area: w.area, model: total.model, input_tokens: total.input, output_tokens: total.output, cost_usd: total.cost })
+        try { controller.close() } catch {}
       }
-      if (total.input || total.output) await createAdminClient().from("ai_usage").insert({ org_id: w.org.id, user_id: w.ctx.user.id, area: w.area, model: total.model, input_tokens: total.input, output_tokens: total.output, cost_usd: total.cost })
-      try { controller.close() } catch {}
     },
   })
   return new Response(stream, { headers: { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-store", "X-Accel-Buffering": "no" } })
