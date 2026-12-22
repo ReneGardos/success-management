@@ -32,6 +32,14 @@ export async function loadAttention(orgId: string): Promise<Attention[]> {
   const name = new Map((profiles ?? []).map((p) => [String(p.id), (p.full_name as string | null) ?? "Medarbejder"]))
   const out: Attention[] = []
 
+  // 0) Somebody is standing at a location and cannot check in
+  const { data: asks } = await db.from("notifications").select("title, body, href, created_at").eq("org_id", orgId).like("href", "/admin/tillad/%").gte("created_at", new Date(Date.now() - 12 * 3600000).toISOString()).order("created_at", { ascending: false }).limit(100)
+  const waiting = new Map((asks ?? []).map((x) => [String(x.href).split("/").pop()!, x] as const))
+  if (waiting.size) {
+    const { data: jobs } = await db.from("jobs").select("id, entries:time_entries(id)").eq("org_id", orgId).in("id", [...waiting.keys()]).is("gps_waived_at", null)
+    for (const j of jobs ?? []) if (!((j.entries as unknown as unknown[] | null) ?? []).length) { const x = waiting.get(String(j.id))!; out.push({ key: `ask-${j.id}`, tone: "bad", title: String(x.title), sub: `Kl. ${time(String(x.created_at))} · ${String(x.body ?? "")}`.slice(0, 160), href: String(x.href) }) }
+  }
+
   // 1) Still checked in after the planned end
   for (const e of open.filter((x) => x.overdueMin >= 20)) out.push({ key: `open-${e.id}`, tone: e.overdueMin >= 120 ? "bad" : "warn", title: `${name.get(e.employee_id) ?? "En medarbejder"} er ikke tjekket ud`, sub: `${e.place} · ind kl. ${time(e.check_in_at)}${e.plannedEnd ? ` · skulle slutte ${time(e.plannedEnd)}` : ""}`, href: "/admin/timer", entryId: e.id, plannedEnd: e.plannedEnd })
 

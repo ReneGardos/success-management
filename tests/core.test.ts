@@ -35,3 +35,11 @@ test("pay: break, mileage and overtime", () => {
   const week = ["14", "15", "16", "17", "18"].map((d) => entry(`2026-12-${d}T06:00:00Z`, `2026-12-${d}T14:00:00Z`))
   near(computePayroll(week, defaultPayroll, new Map())[0].overtime, 3)
 })
+test("ready-made checklists: every task has a room and none is repeated", async () => {
+  const { standardChecklists } = await import("../lib/standard-checklists.ts")
+  for (const c of standardChecklists) {
+    assert.ok(c.items.length >= 8, c.name)
+    assert.ok(c.items.every((i) => i.area && i.label.length <= 200))
+    assert.equal(new Set(c.items.map((i) => i.label.toLowerCase())).size, c.items.length)
+  }
+})

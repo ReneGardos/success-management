@@ -5,6 +5,7 @@ import { requireRolePage } from "@/lib/auth-guard"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { mapsLink } from "@/lib/geo"
 import { productStatusLabels } from "@/lib/backend/reports"
+import { standardChecklists } from "@/lib/standard-checklists"
 import { addTask, applyChecklist, deleteChecklistTemplate, importTasksFromQuote, saveChecklistTemplate, updateTask } from "./actions"
 
 export const dynamic = "force-dynamic"
@@ -69,24 +70,30 @@ export default async function LocationDetail({ params, searchParams }: { params:
               </li>
             ))}
           </ul>
-          {!tasks?.length && <p className="crm-empty">Ingen opgaver endnu. Hent dem fra tilbuddet eller skriv dem herunder.</p>}
+          {!tasks?.length && (
+            <>
+              <p className="crm-empty">Ingen opgaver endnu. Start med en færdig liste, og ret den til bagefter.</p>
+              <div className="std-lists">
+                {standardChecklists.map((c) => <form key={c.key} action={applyChecklist}><input type="hidden" name="location_id" value={loc.id} /><input type="hidden" name="source" value={`std:${c.key}`} /><button type="submit"><strong>{c.name}</strong><small>{c.items.length} opgaver</small></button></form>)}
+              </div>
+            </>
+          )}
           <form action={addTask} className="grid gap-2" style={{ marginTop: 12 }}>
             <input type="hidden" name="location_id" value={loc.id} />
             <textarea name="labels" rows={3} placeholder={"Én opgave pr. linje, fx\nStøvsug alle kontorer\nTøm skraldespande"} />
             <div className="crm-inline"><input name="area" placeholder="Rum (valgfri)" /><button className="crm-btn crm-btn-primary" type="submit">Tilføj opgaver</button></div>
           </form>
           <h3 className="crm-sub-title" style={{ marginTop: 18 }}>Skabeloner</h3>
-          {(templates?.length || sources.length) ? (
             <form action={applyChecklist} className="grid gap-2">
               <input type="hidden" name="location_id" value={loc.id} />
               <select name="source" required defaultValue="" aria-label="Hent tjekliste fra">
                 <option value="" disabled>Hent tjekliste fra …</option>
                 {(templates ?? []).length > 0 && <optgroup label="Skabeloner">{(templates ?? []).map((t) => <option key={t.id} value={`tpl:${t.id}`}>{t.name} ({Array.isArray(t.items) ? t.items.length : 0} opgaver)</option>)}</optgroup>}
+                <optgroup label="Færdige lister">{standardChecklists.map((c) => <option key={c.key} value={`std:${c.key}`}>{c.name} ({c.items.length} opgaver)</option>)}</optgroup>
                 {sources.length > 0 && <optgroup label="Kopiér fra et andet sted">{sources.map((l) => <option key={l.id} value={`loc:${l.id}`}>{l.name} ({otherCount.get(String(l.id))} opgaver)</option>)}</optgroup>}
               </select>
               <div className="crm-inline"><label style={{ display: "flex", gap: 6, alignItems: "center" }}><input type="checkbox" name="replace" /> Erstat den nuværende liste</label><button className="crm-btn crm-btn-primary" type="submit">Indsæt</button></div>
             </form>
-          ) : <p className="crm-empty">Ingen skabeloner endnu. Lav tjeklisten her, og gem den som skabelon.</p>}
           {(tasks ?? []).length > 0 && (
             <form action={saveChecklistTemplate} className="crm-inline" style={{ marginTop: 10 }}>
               <input type="hidden" name="location_id" value={loc.id} />
