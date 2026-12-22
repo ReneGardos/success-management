@@ -1,9 +1,10 @@
 import { after } from "next/server"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { pushConfigured, sendPush } from "@/lib/backend/push"
-import type { Org } from "@/lib/org"
+import { appUrl, loadOrgById, orgSender, type Org } from "@/lib/org"
+import { Resend } from "resend"
 
-export type Note = { kind: string; title: string; body?: string | null; href?: string | null }
+export type Note = { kind: string; title: string; body?: string | null; href?: string | null; /** Somebody is waiting right now: the office mailbox is told too, when no phone in the office receives notifications. */ urgent?: boolean }
 
 async function pushAll(userIds: string[], payload: Record<string, unknown>) {
   if (!pushConfigured() || !userIds.length) return
@@ -43,6 +44,29 @@ export async function customerUserIds(orgId: string, customerId: string | null |
 export async function notifyAdmins(org: Pick<Org, "id" | "name">, note: Note, exceptUserId?: string) {
   const ids = (await adminUserIds(org.id)).filter((id) => id !== exceptUserId)
   await notifyUsers(org, ids, note)
+  if (note.urgent) try { after(() => mailOffice(org.id, ids, note)) } catch { await mailOffice(org.id, ids, note) }
+}
+
+/** Fallback for urgent notes: a mail to the office when none of its people get notifications on a phone or computer. */
+async function mailOffice(orgId: string, adminIds: string[], note: Note) {
+  if (!process.env.RESEND_API_KEY) return
+  try {
+    if (adminIds.length && pushConfigured()) {
+      const { count } = await createAdminClient().from("push_subscriptions").select("id", { count: "exact", head: true }).in("user_id", adminIds)
+      if (count) return
+    }
+    const org = await loadOrgById(orgId)
+    if (!org?.office_email) return
+    const { error } = await new Resend(process.env.RESEND_API_KEY).emails.send({
+      from: orgSender(org, "noreply"),
+      to: [org.office_email],
+      subject: note.title.slice(0, 160),
+      text: `${note.body ?? ""}\n\nÅbn her: ${appUrl()}${note.href ?? "/admin"}\n\nDu får denne mail, fordi ingen på kontoret har slået notifikationer til. Slå dem til på klokken i appen, så kommer beskeden direkte på telefonen.\n\n${org.name}`,
+    })
+    if (error) console.error("[notify] office mail failed", error.message)
+  } catch (e) {
+    console.error("[notify] office mail failed", e)
+  }
 }
 
 export async function notifyCustomer(org: Pick<Org, "id" | "name">, customerId: string | null | undefined, note: Note) {

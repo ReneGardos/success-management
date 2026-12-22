@@ -93,7 +93,7 @@ export async function sweepMissedStarts(org: Pick<Org, "id" | "name">) {
       if (hit?.length) {
         missed++
         const { data: who } = await db.from("profiles").select("full_name").in("id", people)
-        await notifyAdmins(org, { kind: "shift", title: `Ingen er tjekket ind: ${place}`, body: `${(who ?? []).map((w) => w.full_name).filter(Boolean).join(", ") || "Medarbejderen"} skulle starte kl. ${at}.`, href: `/admin/vagtplan?vagt=${j.id}` })
+        await notifyAdmins(org, { kind: "shift", urgent: true, title: `Ingen er tjekket ind: ${place}`, body: `${(who ?? []).map((w) => w.full_name).filter(Boolean).join(", ") || "Medarbejderen"} skulle starte kl. ${at}.`, href: `/admin/vagtplan?vagt=${j.id}` })
       }
     }
   }

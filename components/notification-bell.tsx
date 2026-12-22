@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { Bell, BellRing, CalendarDays, Check, ClipboardList, Download, FileText, MessageCircle, PackageOpen, Receipt, X } from "lucide-react"
+import { turnOnPush } from "@/lib/push-client"
 
 type Item = { id: string; kind: string; title: string; body: string | null; href: string | null; read_at: string | null; created_at: string }
 type InstallEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> }
@@ -15,12 +16,6 @@ function ago(iso: string) {
   if (s < 3600) return `${Math.floor(s / 60)} min`
   if (s < 86400) return `${Math.floor(s / 3600)} t`
   return new Date(iso).toLocaleDateString("da-DK", { day: "numeric", month: "short" })
-}
-
-const b64ToBytes = (b64: string) => {
-  const pad = "=".repeat((4 - (b64.length % 4)) % 4)
-  const raw = atob((b64 + pad).replace(/-/g, "+").replace(/_/g, "/"))
-  return Uint8Array.from(raw, (c) => c.charCodeAt(0))
 }
 
 /** Bell with dropdown, unread badge, push opt-in and "install as app". Registers the service worker. */
@@ -85,12 +80,7 @@ export default function NotificationBell({ pushKey, tone = "light" }: { pushKey:
 
   async function enablePush() {
     try {
-      const perm = await Notification.requestPermission()
-      if (perm !== "granted") return setPush(perm === "denied" ? "denied" : "off")
-      const reg = await navigator.serviceWorker.ready
-      const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(pushKey) })
-      await fetch("/api/push", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(sub) })
-      setPush("on")
+      setPush(await turnOnPush(pushKey))
     } catch { setPush("off") }
   }
   async function disablePush() {

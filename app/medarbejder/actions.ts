@@ -142,7 +142,7 @@ export async function askForCheckIn(jobId: string, rawPos: Position, reason: str
   if (isRateLimited(`ask|${user.id}|${jobId}`, 3, 30 * 60 * 1000)) return { ok: false, message: "Kontoret har allerede fået besked." }
   const place = await jobPlace(org.id, jobId)
   const fix = placeFix(place, cleanPosition(rawPos))
-  await notifyAdmins(org, { kind: "shift", title: `Vil tjekke ind på ${place?.name ?? "en vagt"}`, body: `${await whoIs(user.id)}${fix ? ` · ${metres(fix.distance)} fra stedet` : " · uden GPS"} · “${why}”. Tryk for at tillade det.`, href: `/admin/tillad/${jobId}` }, user.id)
+  await notifyAdmins(org, { kind: "shift", urgent: true, title: `Vil tjekke ind på ${place?.name ?? "en vagt"}`, body: `${await whoIs(user.id)}${fix ? ` · ${metres(fix.distance)} fra stedet` : " · uden GPS"} · “${why}”. Tryk for at tillade det.`, href: `/admin/tillad/${jobId}` }, user.id)
   return { ok: true, message: "Kontoret har fået besked. Du får besked, når du kan tjekke ind. Skriv selv starttidspunktet ned." }
 }
 

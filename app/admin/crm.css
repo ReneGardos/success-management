@@ -691,3 +691,9 @@ a.crm-kpi:hover { border-color: color-mix(in srgb, var(--adm-primary) 35%, var(-
 .adm-sk i { display: block; border-radius: 14px; background: #E9ECF1; animation: adm-sk 1.3s ease-in-out infinite alternate; }
 @keyframes adm-sk { to { opacity: .45; } }
 @media (prefers-reduced-motion: reduce) { .adm-sk i { animation: none; } }
+
+/* Ready-made checklists on a location without tasks */
+.std-lists { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin: 10px 0 4px; }
+.std-lists button { width: 100%; min-height: 60px; display: grid; gap: 2px; align-content: center; padding: 10px 12px; border: 1px solid #D0D5DD; border-radius: 12px; background: #fff; color: #1D2939; text-align: left; font: inherit; cursor: pointer; }
+.std-lists button:hover { border-color: var(--adm-primary, #102D46); }
+.std-lists small { color: #667085; }

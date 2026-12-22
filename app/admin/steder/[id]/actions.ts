@@ -5,6 +5,7 @@ import { redirect } from "next/navigation"
 import { requireRoleAction } from "@/lib/auth-guard"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { tasksFromQuote } from "@/lib/backend/reports"
+import { standardChecklists } from "@/lib/standard-checklists"
 
 const text = (formData: FormData, key: string, max = 200) => String(formData.get(key) ?? "").trim().slice(0, max)
 
@@ -69,7 +70,7 @@ export async function saveChecklistTemplate(formData: FormData) {
   redirect(`/admin/steder/${locationId}?skabelon=${encodeURIComponent(name)}`)
 }
 
-/** Adds the tasks from a template ("tpl:<id>") or from another location ("loc:<id>") to this location. Tasks already on the list are skipped. */
+/** Adds the tasks from a ready-made list ("std:<key>"), a template ("tpl:<id>") or from another location ("loc:<id>") to this location. Tasks already on the list are skipped. */
 export async function applyChecklist(formData: FormData) {
   const { org } = await requireRoleAction(["admin"])
   const locationId = text(formData, "location_id", 64)
@@ -86,6 +87,7 @@ export async function applyChecklist(formData: FormData) {
     const { data } = await db.from("location_tasks").select("label, area").eq("org_id", org.id).eq("location_id", id).eq("active", true).order("position")
     items = (data ?? []).map((t) => ({ label: String(t.label), area: (t.area as string | null) ?? null }))
   }
+  if (kind === "std") items = standardChecklists.find((c) => c.key === id)?.items ?? []
   if (!items.length) redirect(`/admin/steder/${locationId}?fejl=${encodeURIComponent("Vælg en skabelon eller et sted med en tjekliste.")}`)
   if (replace) await db.from("location_tasks").delete().eq("org_id", org.id).eq("location_id", locationId)
   const { data: existing } = await db.from("location_tasks").select("label").eq("org_id", org.id).eq("location_id", locationId)

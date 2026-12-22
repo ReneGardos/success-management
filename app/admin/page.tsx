@@ -7,6 +7,8 @@ import { listStaff } from "@/lib/backend/staff"
 import { inboundConfigured, mailConfigured, officeEmailFor } from "@/lib/backend/mail"
 import { kr } from "@/lib/backend/quotes"
 import { addDays, copenhagenToIso, dayKey, formatTime, mondayOf, todayLocal, weekNumber } from "@/lib/time"
+import PushPrompt from "@/components/push-prompt"
+import { vapidPublicKey } from "@/lib/backend/push"
 import { loadAttention } from "@/lib/backend/attention"
 import { closeEntry } from "./timer/actions"
 import { AreaChart, BarChart, Delta, Donut, HBars, Sparkline } from "@/components/charts"
@@ -206,6 +208,7 @@ export default async function AdminDashboard() {
           <Link href="/admin/fakturaer" className="crm-btn crm-btn-primary"><Receipt className="size-4" /> Faktura</Link>
         </div>
       </header>
+      <PushPrompt pushKey={vapidPublicKey()} why="Så får du besked med det samme, når en medarbejder ikke er mødt eller ikke kan tjekke ind." />
 
       <section className="crm-kpis" aria-label="Nøgletal">
         {kpis.map(({ label, value, delta, spark, icon: Icon, href, sub }) => (

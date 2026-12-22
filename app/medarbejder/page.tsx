@@ -1,3 +1,5 @@
+import PushPrompt from "@/components/push-prompt"
+import { vapidPublicKey } from "@/lib/backend/push"
 import Link from "next/link"
 import { CalendarOff, ClipboardList, MessageCircle, Navigation, PackageOpen, Sparkles } from "lucide-react"
 import { createAdminClient } from "@/lib/supabase/admin"
@@ -79,6 +81,7 @@ export default async function EmployeeToday({ searchParams }: { searchParams: Pr
       {sp.rapport && <p className="field-ok" role="status">Tak! Rapporten er sendt.</p>}
       {sp.mangler && <p className="field-ok" role="status">Beskeden er sendt til kontoret.</p>}
       {sp.fravaer && <p className="field-ok" role="status">Dit fravær er registreret.</p>}
+      {!preview && !p.acting && <PushPrompt pushKey={vapidPublicKey()} why="Så får du besked om nye vagter, ændringer, og når kontoret har åbnet for check-in." />}
 
       {openEntry ? (
         <section className="hero">

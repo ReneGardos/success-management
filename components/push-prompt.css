@@ -1,0 +1,8 @@
+/* "Turn on notifications" card, used in admin and in the employee app */
+.push-card { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 4px 12px; margin: 0 0 14px; padding: 14px 16px; border: 1px solid #C7D7FE; border-radius: 16px; background: #EFF4FF; color: #1D2939; }
+.push-card > svg { width: 22px; height: 22px; margin-top: 1px; color: var(--adm-primary, var(--primary, #102D46)); }
+.push-card strong { font-size: 1rem; }
+.push-card p { margin: 2px 0 0; font-size: .9rem; line-height: 1.45; color: #344054; }
+.push-acts { grid-column: 2; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.push-acts button { min-height: 44px; padding: 0 18px; border: 1px solid #D0D5DD; border-radius: 12px; background: #fff; color: #1D2939; font: inherit; font-size: .92rem; font-weight: 650; cursor: pointer; }
+.push-acts .push-yes { border-color: transparent; background: var(--adm-primary, var(--primary, #102D46)); color: #fff; }
