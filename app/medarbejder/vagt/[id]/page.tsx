@@ -7,7 +7,6 @@ import { loadShifts, shiftAddress, shiftName } from "@/lib/backend/shifts"
 import { loadReport, photoKindLabels, signedUrls } from "@/lib/backend/reports"
 import { mapsLink } from "@/lib/geo"
 import { formatDay, formatTime, todayLocal } from "@/lib/time"
-import { CheckOutForm } from "@/components/employee-shift-actions"
 import SlideCheckIn from "@/components/slide-check-in"
 import GeoStatus from "@/components/geo-status"
 import { OnMyWay, RevealCodes } from "@/components/shift-extras"
@@ -106,14 +105,14 @@ export default async function ShiftDetail({ params }: { params: Promise<{ id: st
         <section className="pt-card sd-actions">
           {checkedIn ? (
             <>
-              <h2>Tjek ud</h2>
-              <CheckOutForm entryId={String(entry!.id)} reportHref={`/medarbejder/rapport/${s.id}`} reportSent={submitted} />
+              <h2>Du er i gang</h2>
+              <Link href={`/medarbejder/vagt/${s.id}/tjek-ud`} className="field-btn field-btn-primary"><ClipboardList className="size-5" /> {total ? `Tjekliste og tjek ud (${doneCount}/${total})` : "Tjekliste og tjek ud"}</Link>
+              {loc?.checkout_checklist !== false && <p className="pt-muted" style={{ margin: 0 }}>Kryds af undervejs. Alle opgaver skal være besvaret, før du kan tjekke ud.</p>}
             </>
           ) : canCheckIn ? (
             <>
               <h2>Tjek ind</h2>
-              <GeoStatus lat={loc?.lat ?? null} lng={loc?.lng ?? null} radius={loc?.radius_m ?? 200} address={addr} required={Boolean(loc?.require_gps)} />
-              {loc?.require_gps && <p className="pt-muted" style={{ margin: 0 }}>På dette sted kræves det, at du står ved adressen, når du tjekker ind. Virker GPS ikke, så scan QR-skiltet.</p>}
+              <GeoStatus lat={loc?.lat ?? null} lng={loc?.lng ?? null} radius={loc?.radius_m ?? 200} boundary={loc?.boundary} address={addr} required={Boolean(loc?.require_gps)} />
               <SlideCheckIn jobId={s.id} />
               {s.status === "scheduled" && <OnMyWay jobId={s.id} sentAt={s.on_way_at ?? null} />}
             </>
@@ -122,7 +121,7 @@ export default async function ShiftDetail({ params }: { params: Promise<{ id: st
           ) : !isToday && s.status === "scheduled" && t > Date.now() ? (
             <p className="pt-muted">Du kan tjekke ind her på siden på selve dagen.</p>
           ) : null}
-          <Link href={`/medarbejder/rapport/${s.id}`} className="field-btn field-btn-primary"><ClipboardList className="size-5" /> {submitted ? "Se eller ret rapporten" : report ? `Fortsæt tjeklisten (${doneCount}/${total})` : "Åbn tjekliste og rapport"}</Link>
+          {!checkedIn && <Link href={`/medarbejder/rapport/${s.id}`} className={`field-btn${canCheckIn ? "" : " field-btn-primary"}`}><ClipboardList className="size-5" /> {submitted ? "Se eller ret rapporten" : report ? `Fortsæt tjeklisten (${doneCount}/${total})` : "Se tjeklisten"}</Link>}
           {s.status === "scheduled" && t > Date.now() && <OfferShift jobId={s.id} openId={myOffer?.id} colleagues={swapWith} askedName={askedName} />}
         </section>
       )}
@@ -141,9 +140,9 @@ export default async function ShiftDetail({ params }: { params: Promise<{ id: st
           <ol>
             <li><strong>Find stedet.</strong> Tryk “Vis vej”. Kode, nøgle og alarm står under “Adgang”.</li>
             <li><strong>Tjek ind ved døren.</strong> Sig ja til placering, og skub knappen til højre. Virker GPS ikke, kan du scanne QR-skiltet på stedet.</li>
-            <li><strong>Følg tjeklisten.</strong> Kryds af undervejs, og skriv en kort bemærkning, hvis noget ikke kan laves.</li>
+            <li><strong>Følg tjeklisten.</strong> Kryds af undervejs. Kan noget ikke laves, så vælg hvorfor.</li>
             <li><strong>Tag billeder.</strong> Er noget i stykker, meget beskidt eller ud over det sædvanlige, så tag et billede – kontoret får besked med det samme.</li>
-            <li><strong>Send rapporten og tjek ud.</strong> Skriv pause og kørsel, lås, og slå alarmen til.</li>
+            <li><strong>Tjek ud.</strong> Tryk “Tjekliste og tjek ud”, når alle opgaver er besvaret. Rapporten sendes samtidig. Lås, og slå alarmen til.</li>
           </ol>
         </details>
       )}
@@ -213,7 +212,7 @@ export default async function ShiftDetail({ params }: { params: Promise<{ id: st
             ))}
           </div>
         ) : <p className="pt-muted">Der er ikke lavet en fast tjekliste for stedet endnu. Når du åbner rapporten, får du en standardliste.</p>}
-        {mine && !p.preview && <Link href={`/medarbejder/rapport/${s.id}`} className="field-btn" style={{ marginTop: 12, textDecoration: "none", color: "inherit" }}><ClipboardList className="size-5" /> {report ? "Kryds af i tjeklisten" : "Start tjeklisten"}</Link>}
+        {mine && !p.preview && <Link href={checkedIn ? `/medarbejder/vagt/${s.id}/tjek-ud` : `/medarbejder/rapport/${s.id}`} className="field-btn" style={{ marginTop: 12, textDecoration: "none", color: "inherit" }}><ClipboardList className="size-5" /> {report ? "Kryds af i tjeklisten" : "Start tjeklisten"}</Link>}
       </section>
 
       {mine && (

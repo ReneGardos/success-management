@@ -82,7 +82,8 @@ export async function rateReport(token: string, formData: FormData) {
   if (!report || report.status !== "submitted") redirect("/")
   const rating = Number(formData.get("rating"))
   const comment = String(formData.get("comment") ?? "").trim().slice(0, 1000) || null
-  const back = String(formData.get("back") ?? "") === "/kunde/rapporter" ? "/kunde/rapporter" : `/r/${token}`
+  const asked = String(formData.get("back") ?? "")
+  const back = asked === "/kunde/rapporter" || asked === "/kunde" ? asked : `/r/${token}`
   if (!Number.isInteger(rating) || rating < 1 || rating > 5) redirect(`${back}?fejl=3#bedom`)
   if (isRateLimited(`rate|${token}`, 10, 60 * 60 * 1000)) redirect(`${back}?fejl=2#bedom`)
   const db = createAdminClient()

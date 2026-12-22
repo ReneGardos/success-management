@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react"
 import { Crosshair } from "lucide-react"
 import { setLocationPosition } from "@/app/admin/steder/actions"
+import { bestPosition } from "@/lib/position"
 
 /** Button that saves the phone's current position as the location's check-in point. */
 export default function UseMyPosition({ id }: { id: string }) {
@@ -10,16 +11,15 @@ export default function UseMyPosition({ id }: { id: string }) {
   const [pending, startTransition] = useTransition()
 
   function run() {
-    if (!navigator.geolocation) return setMessage("Telefonen kan ikke give en position.")
     setMessage("Finder position…")
-    navigator.geolocation.getCurrentPosition(
-      (pos) => startTransition(async () => {
-        const result = await setLocationPosition(id, pos.coords.latitude, pos.coords.longitude)
-        setMessage(result.ok ? `Position gemt (±${Math.round(pos.coords.accuracy)} m).` : "Kunne ikke gemme positionen.")
-      }),
-      () => setMessage("Giv adgang til placering i browseren og prøv igen."),
-      { enableHighAccuracy: true, timeout: 15000 },
-    )
+    startTransition(async () => {
+      const { pos, problem } = await bestPosition({ good: 15, ok: 30, settleMs: 6000, maxMs: 15000 })
+      if (!pos) return setMessage(problem === "denied" ? "Giv adgang til placering i browseren, og prøv igen." : "Positionen blev ikke fundet. Gå udenfor, eller sæt punktet på kortet.")
+      // A rough point (typically from a computer) would make every later check-in look wrong.
+      if (pos.accuracy > 100) return setMessage(`Positionen er for upræcis (±${Math.round(pos.accuracy)} m) og blev ikke gemt. Sæt punktet på kortet i stedet.`)
+      const result = await setLocationPosition(id, pos.lat, pos.lng)
+      setMessage(result.ok ? `Position gemt (±${Math.round(pos.accuracy)} m). ${result.ground ? `Område: ${result.ground}.` : "Grunden blev ikke fundet – tegn den på kortet."}` : "Kunne ikke gemme positionen.")
+    })
   }
 
   return (

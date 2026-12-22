@@ -22,7 +22,7 @@ export async function GET(request: NextRequest) {
   const names = new Map(staff.map((s) => [s.id, s.name]))
   const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`
   const rows = [
-    ["Medarbejder", "Dato", "Sted", "Ind", "Ud", "Timer (decimal)", "Afstand ind (m)", "Afstand ud (m)", "Note"],
+    ["Medarbejder", "Dato", "Sted", "Ind", "Ud", "Timer (decimal)", "Afstand ind (m)", "Afstand ud (m)", "Pause (min)", "Kørsel (km)", "Forklaring ved check-in", "Tjekliste sprunget over", "Note"],
     ...[...entries].reverse().map((e) => [
       names.get(e.employee_id) ?? e.employee_id,
       dayKey(e.check_in_at),
@@ -32,6 +32,10 @@ export async function GET(request: NextRequest) {
       e.check_out_at ? (entryDurationMs(e) / 3600000).toFixed(2).replace(".", ",") : "",
       e.check_in_distance_m ?? "",
       e.check_out_distance_m ?? "",
+      (e as unknown as { break_min: number | null }).break_min ?? 0,
+      String((e as unknown as { km: number | null }).km ?? 0).replace(".", ","),
+      e.check_in_reason ?? "",
+      e.checklist_skipped_reason ?? "",
       e.note ?? "",
     ]),
   ]

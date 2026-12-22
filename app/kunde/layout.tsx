@@ -27,6 +27,7 @@ export default async function CustomerLayout({ children }: { children: React.Rea
         { href: "/kunde/besoeg", label: "Besøg", icon: "calendar" },
         { href: "/kunde/beskeder", label: "Beskeder", icon: "chat", badge: unread },
         { href: "/kunde/rapporter", label: "Rapporter", icon: "report" },
+        { href: "/kunde/plan", label: "Rengøringsplan", icon: "clean" },
         { href: "/kunde/fakturaer", label: "Fakturaer", icon: "invoice", badge: unpaid ?? 0 },
         { href: "/kunde/tilbud", label: "Tilbud", icon: "quote" },
         { href: "/kunde/bestil", label: "Bestil", icon: "order" },

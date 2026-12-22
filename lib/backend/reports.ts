@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto"
 import { createAdminClient } from "@/lib/supabase/admin"
 
-export type ReportItem = { id: string; task_id: string | null; label: string; area: string | null; done: boolean; note: string | null; position: number }
+export type ReportItem = { id: string; task_id: string | null; label: string; area: string | null; done: boolean; note: string | null; position: number; requires_photo: boolean }
 export type Product = { id: string; name: string; unit: string }
 export type ReportProduct = { product_id: string; status: "ok" | "low" | "missing"; qty_taken: number }
 export type Photo = { id: string; kind: string; caption: string | null; path: string; url: string | null; created_at: string; uploaded_by: string | null; item_id: string | null }
@@ -73,14 +73,14 @@ export async function ensureReport(orgId: string, jobId: string, employeeId: str
     if (again) return String(again.id)
     throw new Error(error?.message ?? "Rapporten blev ikke oprettet.")
   }
-  let tasks: { label: string; area: string | null; id: string | null }[] = []
+  let tasks: { label: string; area: string | null; id: string | null; photo?: boolean }[] = []
   if (job.location_id) {
-    const { data: lt } = await db.from("location_tasks").select("id, label, area").eq("org_id", orgId).eq("location_id", job.location_id).eq("active", true).order("position")
-    tasks = (lt ?? []).map((t) => ({ id: String(t.id), label: t.label, area: t.area }))
+    const { data: lt } = await db.from("location_tasks").select("id, label, area, requires_photo").eq("org_id", orgId).eq("location_id", job.location_id).eq("active", true).order("position")
+    tasks = (lt ?? []).map((t) => ({ id: String(t.id), label: t.label, area: t.area, photo: Boolean(t.requires_photo) }))
     if (!tasks.length) tasks = (await tasksFromQuote(orgId, job.location_id)).map((t) => ({ id: null, label: t.label, area: null }))
   }
   if (!tasks.length) tasks = ["Støvsugning og gulvvask", "Aftørring af borde og kontaktflader", "Køkken", "Toiletter", "Tømning af affald"].map((label) => ({ id: null, label, area: null }))
-  await db.from("cleaning_report_items").insert(tasks.map((t, i) => ({ org_id: orgId, report_id: report.id, task_id: t.id, label: t.label, area: t.area, position: i })))
+  await db.from("cleaning_report_items").insert(tasks.map((t, i) => ({ org_id: orgId, report_id: report.id, task_id: t.id, label: t.label, area: t.area, requires_photo: Boolean(t.photo), position: i })))
   return String(report.id)
 }
 
@@ -107,7 +107,7 @@ export async function loadReportByToken(token: string) {
 async function withDetails(r: Report): Promise<Report> {
   const db = createAdminClient()
   const [{ data: items }, { data: products }, { data: photos }] = await Promise.all([
-    db.from("cleaning_report_items").select("id, task_id, label, area, done, note, position").eq("org_id", r.org_id).eq("report_id", r.id).order("position"),
+    db.from("cleaning_report_items").select("id, task_id, label, area, done, note, position, requires_photo").eq("org_id", r.org_id).eq("report_id", r.id).order("position"),
     db.from("report_products").select("product_id, status, qty_taken").eq("org_id", r.org_id).eq("report_id", r.id),
     db.from("photos").select("id, kind, caption, path, created_at, uploaded_by, item_id").eq("org_id", r.org_id).eq("report_id", r.id).order("created_at"),
   ])

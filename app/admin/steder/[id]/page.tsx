@@ -18,7 +18,7 @@ export default async function LocationDetail({ params, searchParams }: { params:
   const { data: loc } = await db.from("locations").select("id, name, address, access_notes, customer:customers(id, name, company)").eq("org_id", org.id).eq("id", id).maybeSingle()
   if (!loc) notFound()
   const [{ data: tasks }, { data: stock }, { data: reports }] = await Promise.all([
-    db.from("location_tasks").select("id, label, area, position").eq("org_id", org.id).eq("location_id", id).order("position"),
+    db.from("location_tasks").select("id, label, area, position, requires_photo").eq("org_id", org.id).eq("location_id", id).order("position"),
     db.from("location_products").select("status, updated_at, product:products(name)").eq("org_id", org.id).eq("location_id", id),
     db.from("cleaning_reports").select("id, created_at, status").eq("org_id", org.id).eq("location_id", id).order("created_at", { ascending: false }).limit(8),
   ])
@@ -53,7 +53,7 @@ export default async function LocationDetail({ params, searchParams }: { params:
 
       <div className="crm-pairs">
         <article className="crm-card">
-          <header className="crm-card-head"><div><h2>Tjekliste</h2><p>Det medarbejderne krydser af på hver vagt</p></div></header>
+          <header className="crm-card-head"><div><h2>Tjekliste</h2><p>Gennemgås af medarbejderen, før der kan tjekkes ud</p></div></header>
           <ul className="crm-list">
             {(tasks ?? []).map((t) => (
               <li key={t.id}>
@@ -62,6 +62,7 @@ export default async function LocationDetail({ params, searchParams }: { params:
                   <input name="label" defaultValue={t.label} aria-label="Opgave" style={{ flex: 1 }} />
                   <input name="area" defaultValue={t.area ?? ""} placeholder="Rum" aria-label="Rum" style={{ width: 110 }} />
                   <input name="position" type="number" defaultValue={t.position} aria-label="Rækkefølge" style={{ width: 64 }} />
+                  <label className="task-photo"><input type="checkbox" name="requires_photo" defaultChecked={Boolean(t.requires_photo)} /> Kræv billede</label>
                   <button className="crm-btn" type="submit">Gem</button>
                   <button className="crm-btn" type="submit" name="delete" value="1" aria-label="Slet">×</button>
                 </form>

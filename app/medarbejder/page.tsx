@@ -5,7 +5,9 @@ import { employeePortal } from "@/lib/portal"
 import { loadShifts, shiftAddress, shiftName, type Shift } from "@/lib/backend/shifts"
 import { memberUnread } from "@/lib/backend/chat"
 import { addDays, copenhagenToIso, dayKey, formatDay, formatTime, todayLocal } from "@/lib/time"
-import { CheckOutForm } from "@/components/employee-shift-actions"
+import { EndLooseEntry } from "@/components/employee-shift-actions"
+import GeoStatus from "@/components/geo-status"
+import LeftSiteNotice from "@/components/left-site-notice"
 import SlideCheckIn from "@/components/slide-check-in"
 import { Countdown, Elapsed } from "@/components/live-clock"
 
@@ -44,6 +46,8 @@ export default async function EmployeeToday({ searchParams }: { searchParams: Pr
   const nextToday = todays.find((s) => s.status === "scheduled" && new Date(s.scheduled_end ?? s.scheduled_start!).getTime() > Date.now())
   const nextAny = mine.find((s) => new Date(s.scheduled_start!).getTime() > Date.now() && s.status === "scheduled")
   const missingReports = mine.filter((s) => new Date(s.scheduled_start!).getTime() < Date.now() && new Date(s.scheduled_start!).getTime() > Date.now() - 2 * 86400000 && reportStatus.get(s.id) !== "submitted" && (s.status === "completed" || s.status === "in_progress") && s.id !== openEntry?.job_id)
+  const { data: ticks } = openEntry?.job_id ? await db.from("cleaning_report_items").select("done, report:cleaning_reports!inner(job_id, employee_id)").eq("org_id", org.id).eq("report.job_id", openEntry.job_id).eq("report.employee_id", userId).limit(300) : { data: null }
+  const tick = ticks ? { done: ticks.filter((t) => t.done).length, total: ticks.length } : null
   const off = (d: string) => (absences ?? []).some((a) => a.starts_on <= d && a.ends_on >= d)
   const week = Array.from({ length: 7 }, (_, i) => addDays(today, i))
   const hoursToday = todays.reduce((t, s) => t + (s.scheduled_end ? (new Date(s.scheduled_end).getTime() - new Date(s.scheduled_start!).getTime()) / 3600000 : 0), 0)
@@ -82,12 +86,16 @@ export default async function EmployeeToday({ searchParams }: { searchParams: Pr
           <h1>{current ? shiftName(current) : "Tjekket ind"}</h1>
           <div className="hero-big"><Elapsed since={openEntry.check_in_at} /></div>
           <span className="hero-sub">Tjekket ind kl. {formatTime(openEntry.check_in_at)}{current?.scheduled_end ? ` · slutter ${formatTime(current.scheduled_end)}` : ""}</span>
-          {current?.scheduled_end && new Date(current.scheduled_end).getTime() + 20 * 60000 < Date.now() && <span className="hero-warn">Vagten sluttede kl. {formatTime(current.scheduled_end)}. Har du glemt at tjekke ud? Tjek ud herunder – eller skriv til kontoret, hvis tiden skal rettes.</span>}
+          {current?.scheduled_end && new Date(current.scheduled_end).getTime() + 20 * 60000 < Date.now() && <span className="hero-warn">Vagten sluttede kl. {formatTime(current.scheduled_end)}. Har du glemt at tjekke ud? Tryk “Tjekliste og tjek ud” – eller skriv til kontoret, hvis tiden skal rettes.</span>}
           <div className="hero-row">
-            {openEntry.job_id && <Link href={`/medarbejder/rapport/${openEntry.job_id}`} className="field-btn field-btn-primary"><ClipboardList className="size-5" /> Rengøringsrapport</Link>}
+            {openEntry.job_id && !preview && <Link href={`/medarbejder/vagt/${openEntry.job_id}/tjek-ud`} className="field-btn field-btn-primary"><ClipboardList className="size-5" /> Tjekliste og tjek ud</Link>}
+            {openEntry.job_id && <Link href={`/medarbejder/vagt/${openEntry.job_id}`} className="field-btn">Koder og info</Link>}
             {current && shiftAddress(current) && <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(shiftAddress(current)!)}`} target="_blank" rel="noreferrer" className="field-btn">Kort</a>}
           </div>
-          {!preview && <CheckOutForm entryId={String(openEntry.id)} reportHref={openEntry.job_id ? `/medarbejder/rapport/${openEntry.job_id}` : undefined} reportSent={openEntry.job_id ? reportStatus.get(String(openEntry.job_id)) === "submitted" : true} />}
+          {tick && tick.total > 0 && <div className="sf-bar" role="progressbar" aria-label="Tjekliste" aria-valuemin={0} aria-valuemax={tick.total} aria-valuenow={tick.done}><i style={{ width: `${(tick.done / tick.total) * 100}%` }} /></div>}
+          {tick && tick.total > 0 && <span className="hero-sub">{tick.done} af {tick.total} opgaver krydset af</span>}
+          {!preview && current?.location && current.location.lat !== null && current.location.lng !== null && <LeftSiteNotice lat={current.location.lat} lng={current.location.lng} radius={current.location.radius_m} boundary={current.location.boundary} />}
+          {!openEntry.job_id && !preview && <><span className="hero-sub">Vagten er slettet af kontoret. Du kan stadig tjekke ud her.</span><EndLooseEntry entryId={String(openEntry.id)} /></>}
         </section>
       ) : nextToday ? (
         <section className="hero">
@@ -95,6 +103,7 @@ export default async function EmployeeToday({ searchParams }: { searchParams: Pr
           <h1>{shiftName(nextToday)}</h1>
           <span className="hero-sub">{formatTime(nextToday.scheduled_start!)}{nextToday.scheduled_end ? `–${formatTime(nextToday.scheduled_end)}` : ""} · {new Date(nextToday.scheduled_start!).getTime() > Date.now() ? <Countdown until={nextToday.scheduled_start!} prefix="starter om" /> : "i gang nu"}</span>
           {shiftAddress(nextToday) && <span className="hero-sub">📍 {shiftAddress(nextToday)}</span>}
+          {!preview && <GeoStatus lat={nextToday.location?.lat ?? null} lng={nextToday.location?.lng ?? null} radius={nextToday.location?.radius_m ?? 200} boundary={nextToday.location?.boundary} address={shiftAddress(nextToday)} required={Boolean(nextToday.location?.require_gps)} />}
           {!preview && <SlideCheckIn jobId={nextToday.id} />}
           <div className="hero-row">
             {shiftAddress(nextToday) && <a href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(shiftAddress(nextToday)!)}`} target="_blank" rel="noreferrer" className="field-btn"><Navigation className="size-5" /> Vis vej</a>}

@@ -11,6 +11,7 @@ import { createAdminClient } from "@/lib/supabase/admin"
 import { mailConfigured, officeEmailFor } from "@/lib/backend/mail"
 import { pathAllowed, photoUploadTarget } from "@/lib/backend/reports"
 import { appUrl, orgSender, type Org } from "@/lib/org"
+import { openSupplyRequest } from "@/lib/backend/supplies"
 
 const text = (formData: FormData, key: string, max = 2000) => String(formData.get(key) ?? "").trim().slice(0, max)
 
@@ -25,17 +26,6 @@ async function notifyOffice(org: Org, subject: string, body: string) {
   await new Resend(process.env.RESEND_API_KEY).emails.send({ from: orgSender(org, "noreply"), to: [officeEmailFor(org)], subject, text: body }).catch(() => {})
 }
 
-/** Opens a missing supply request once per product and location. */
-async function openSupplyRequest(org: Org, fields: { location_id: string | null; job_id: string | null; report_id: string | null; product_id: string | null; employee_id: string; message: string; urgent: boolean }) {
-  const db = createAdminClient()
-  if (fields.product_id && fields.location_id) {
-    const { data: open } = await db.from("supply_requests").select("id").eq("org_id", org.id).eq("location_id", fields.location_id).eq("product_id", fields.product_id).neq("status", "done").limit(1)
-    if (open?.length) return false
-  }
-  await db.from("supply_requests").insert({ org_id: org.id, ...fields })
-  return true
-}
-
 export async function saveReport(formData: FormData) {
   const { org, user, ctx } = await requireRoleAction(["employee", "admin"])
   if (await getViewAs(ctx)) redirect("/medarbejder")
@@ -44,11 +34,11 @@ export async function saveReport(formData: FormData) {
   const db = createAdminClient()
 
   // Checklist
-  const { data: items } = await db.from("cleaning_report_items").select("id").eq("org_id", org.id).eq("report_id", reportId)
+  const { data: items } = await db.from("cleaning_report_items").select("id, done").eq("org_id", org.id).eq("report_id", reportId)
   for (const it of items ?? []) {
     const done = formData.get(`done_${it.id}`) === "on"
     const note = text(formData, `note_${it.id}`, 500) || null
-    await db.from("cleaning_report_items").update({ done, note }).eq("org_id", org.id).eq("id", it.id)
+    await db.from("cleaning_report_items").update({ done, note, ...(done === it.done ? {} : { done_at: done ? new Date().toISOString() : null }) }).eq("org_id", org.id).eq("id", it.id)
   }
 
   // Products: status on site and quantity taken
@@ -61,7 +51,7 @@ export async function saveReport(formData: FormData) {
     if (report.location_id) {
       await db.from("location_products").upsert({ org_id: org.id, location_id: report.location_id, product_id: pid, status, updated_at: new Date().toISOString(), updated_by: user.id }, { onConflict: "location_id,product_id" })
       if (status !== "ok") {
-        const created = await openSupplyRequest(org, { location_id: report.location_id, job_id: report.job_id, report_id: reportId, product_id: pid, employee_id: user.id, message: status === "missing" ? "Mangler" : "Snart tom", urgent: status === "missing" })
+        const created = await openSupplyRequest(org.id, { location_id: report.location_id, job_id: report.job_id, report_id: reportId, product_id: pid, employee_id: user.id, message: status === "missing" ? "Mangler" : "Snart tom", urgent: status === "missing" })
         if (created) newlyMissing.push(pid)
       }
     }

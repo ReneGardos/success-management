@@ -7,6 +7,8 @@ import { memberUnread } from "@/lib/backend/chat"
 import { formatDay, formatTime } from "@/lib/time"
 import { Countdown, Elapsed } from "@/components/live-clock"
 import { Sparkline } from "@/components/charts"
+import StarRating from "@/components/star-rating"
+import { rateReport } from "@/app/r/[token]/actions"
 
 export const dynamic = "force-dynamic"
 export const metadata = { title: "Oversigt" }
@@ -18,7 +20,8 @@ const rel = (iso: string) => {
   return d <= 0 ? "I dag" : d === 1 ? "I går" : d < 7 ? `${d} dage siden` : new Date(iso).toLocaleDateString("da-DK", { day: "numeric", month: "short" })
 }
 
-export default async function CustomerOverview() {
+export default async function CustomerOverview({ searchParams }: { searchParams: Promise<{ bedomt?: string; fejl?: string }> }) {
+  const sp = await searchParams
   const p = await customerPortal()
   const { org, ids, locIds } = p
   const db = createAdminClient()
@@ -26,7 +29,7 @@ export default async function CustomerOverview() {
   const since = new Date(Date.now() - 90 * 86400000).toISOString()
   const [{ data: upcoming }, { data: reports }, { data: invoices }, { data: quotes }, { data: liveJobs }, unread] = await Promise.all([
     db.from("jobs").select("id, title, scheduled_start, scheduled_end, status, on_way_at, location:locations(name)").eq("org_id", org.id).in("location_id", locs).neq("status", "cancelled").gte("scheduled_start", new Date(Date.now() - 2 * 3600000).toISOString()).order("scheduled_start").limit(5),
-    db.from("cleaning_reports").select("id, public_token, created_at, employee_id, customer_rating, location:locations(name)").eq("org_id", org.id).in("location_id", locs).eq("status", "submitted").eq("customer_visible", true).gte("created_at", since).order("created_at", { ascending: false }).limit(40),
+    db.from("cleaning_reports").select("id, public_token, created_at, employee_id, customer_rating, note, location:locations(name), job:jobs(scheduled_start), entry:time_entries(check_in_at, check_out_at, break_min)").eq("org_id", org.id).in("location_id", locs).eq("status", "submitted").eq("customer_visible", true).gte("created_at", since).order("created_at", { ascending: false }).limit(40),
     db.from("invoices").select("id, invoice_number, total, status, due_date, issue_date, public_token, sent_at, paid_at").eq("org_id", org.id).neq("status", "draft").in("customer_id", ids).order("issue_date", { ascending: false }).limit(10),
     db.from("quotes").select("id, quote_number, title, status, public_token, sent_at").eq("org_id", org.id).in("status", ["sent", "accepted"]).in("customer_id", ids).order("created_at", { ascending: false }).limit(5),
     db.from("jobs").select("id, title, location:locations(name)").eq("org_id", org.id).in("location_id", locs).eq("status", "in_progress").limit(3),
@@ -57,6 +60,10 @@ export default async function CustomerOverview() {
   const live = (liveEntries ?? [])[0]
   const liveJob = live ? (liveJobs ?? []).find((j) => j.id === live.job_id) : null
   const contact = p.customers[0]
+  const last = reports?.[0]
+  const lastEntry = last ? (last.entry as unknown as { check_in_at: string; check_out_at: string | null; break_min: number | null } | null) : null
+  const lastScore = last ? score.get(last.id) ?? [0, 0] : [0, 0]
+  const { count: lastPhotos } = last ? await db.from("photos").select("id", { count: "exact", head: true }).eq("org_id", org.id).eq("report_id", last.id).neq("kind", "signature") : { count: 0 }
 
   const feed: Feed[] = [
     ...(reports ?? []).slice(0, 8).map((r) => { const [d, t] = score.get(r.id) ?? [0, 0]; return { at: r.created_at, icon: "report" as const, title: `Rengøring udført · ${(r.location as unknown as { name: string } | null)?.name ?? ""}`, sub: `${d}/${t} opgaver${r.employee_id ? ` · ${firstName.get(r.employee_id) ?? ""}` : ""}${r.customer_rating ? ` · ${"★".repeat(Number(r.customer_rating))}` : " · Bedøm besøget"}`, href: `/r/${r.public_token}${r.customer_rating ? "" : "#bedom"}`, tone: d === t ? ("ok" as const) : ("warn" as const) } }),
@@ -85,6 +92,31 @@ export default async function CustomerOverview() {
             <Link href="/kunde/bestil" className="field-btn"><ShoppingBag className="size-5" /> Bestil ekstra</Link>
             <Link href="/kunde/feedback" className="field-btn"><Camera className="size-5" /> Send billede</Link>
           </div>
+        </section>
+      )}
+
+      {sp.bedomt && <p className="field-ok" role="status">Tak for jeres bedømmelse.</p>}
+      {sp.fejl && <p className="field-err" role="alert">Vælg et antal stjerner, og prøv igen.</p>}
+      {last && (
+        <section className="pt-card lv" id="bedom">
+          <div>
+            <h2 style={{ marginBottom: 2 }}>Seneste besøg</h2>
+            <p className="pt-muted" style={{ margin: 0 }}>{formatDay((last.job as unknown as { scheduled_start: string | null } | null)?.scheduled_start ?? last.created_at)} · {(last.location as unknown as { name: string } | null)?.name}{last.employee_id && firstName.get(last.employee_id) ? ` · ${firstName.get(last.employee_id)}` : ""}</p>
+          </div>
+          <dl className="lv-facts">
+            <div><dt>På stedet</dt><dd>{lastEntry ? `${formatTime(lastEntry.check_in_at)}${lastEntry.check_out_at ? `–${formatTime(lastEntry.check_out_at)}` : ""}` : "–"}</dd></div>
+            <div><dt>Opgaver</dt><dd>{lastScore[0]} af {lastScore[1]}</dd></div>
+            <div><dt>Billeder</dt><dd>{lastPhotos ?? 0}</dd></div>
+          </dl>
+          {last.note && <p className="pt-notes">{last.note}</p>}
+          {!last.customer_rating && !p.preview && (
+            <form action={rateReport.bind(null, last.public_token)}>
+              <input type="hidden" name="back" value="/kunde" />
+              <StarRating label="Hvordan var besøget?" />
+              <button type="submit" className="field-btn">Send bedømmelse</button>
+            </form>
+          )}
+          <Link href={`/r/${last.public_token}`} className="field-btn field-btn-primary"><ClipboardList className="size-5" /> Se hele rapporten</Link>
         </section>
       )}
 

@@ -1,3 +1,5 @@
+import type { FinishPayload } from "@/lib/finish"
+
 /**
  * Small on-device queue (IndexedDB) for the field app: check-in, check-out and photos that could not
  * be sent because the phone had no connection. They are sent when the connection is back.
@@ -7,6 +9,7 @@ export type Pos = { lat: number; lng: number; accuracy: number } | null
 export type QueueItem =
   | { type: "checkin"; jobId: string; pos: Pos; at: string }
   | { type: "checkout"; entryId: string; pos: Pos; note: string; done: boolean; km: number; breakMin: number; at: string }
+  | { type: "finish"; payload: FinishPayload; pos: Pos; at: string }
   | { type: "photo"; jobId: string; kind: string; caption: string; blob: Blob; at: string }
 export type Stored = QueueItem & { id: number }
 

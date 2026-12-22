@@ -59,13 +59,54 @@ export async function sweepOpenEntries(org: Pick<Org, "id" | "name">) {
   return { reminded, escalated, closed }
 }
 
+export const LATE_REMIND_MIN = 10 // after planned start: nudge the people on the shift
+export const MISSED_AFTER_MIN = 30 // after planned start: tell the office
+
+/**
+ * Shifts that have started without a check-in: first the employees are reminded, then the office is told once,
+ * so somebody can react before the customer does. Only looks 6 hours back.
+ */
+export async function sweepMissedStarts(org: Pick<Org, "id" | "name">) {
+  const db = createAdminClient()
+  const now = Date.now()
+  const { data: jobs } = await db.from("jobs").select("id, title, customer_name, scheduled_start, late_reminded_at, missed_notified_at, location:locations(name), assigned:job_assignments(employee_id)").eq("org_id", org.id).eq("status", "scheduled").is("missed_notified_at", null).gte("scheduled_start", new Date(now - 6 * 60 * MIN).toISOString()).lte("scheduled_start", new Date(now - LATE_REMIND_MIN * MIN).toISOString()).limit(200)
+  const list = (jobs ?? []).filter((j) => ((j.assigned as unknown as unknown[] | null) ?? []).length)
+  if (!list.length) return { nudged: 0, missed: 0 }
+  const { data: entries } = await db.from("time_entries").select("job_id").eq("org_id", org.id).in("job_id", list.map((j) => String(j.id)))
+  const started = new Set((entries ?? []).map((e) => String(e.job_id)))
+  let nudged = 0, missed = 0
+  for (const j of list) {
+    if (started.has(String(j.id))) continue
+    const people = (j.assigned as unknown as { employee_id: string }[]).map((a) => String(a.employee_id))
+    const place = (j.location as unknown as { name: string } | null)?.name ?? j.title ?? j.customer_name ?? "en vagt"
+    const at = new Date(String(j.scheduled_start)).toLocaleTimeString("da-DK", { timeZone: "Europe/Copenhagen", hour: "2-digit", minute: "2-digit" })
+    const lateMin = Math.round((now - new Date(String(j.scheduled_start)).getTime()) / MIN)
+    if (!j.late_reminded_at) {
+      const { data: hit } = await db.from("jobs").update({ late_reminded_at: new Date().toISOString() }).eq("org_id", org.id).eq("id", j.id).is("late_reminded_at", null).select("id")
+      if (hit?.length) {
+        nudged++
+        await notifyUsers(org, people, { kind: "shift", title: "Husk at tjekke ind", body: `${place} startede kl. ${at}. Er du forsinket, så skriv til kontoret.`, href: `/medarbejder/vagt/${j.id}` })
+      }
+    }
+    if (lateMin >= MISSED_AFTER_MIN) {
+      const { data: hit } = await db.from("jobs").update({ missed_notified_at: new Date().toISOString() }).eq("org_id", org.id).eq("id", j.id).is("missed_notified_at", null).select("id")
+      if (hit?.length) {
+        missed++
+        const { data: who } = await db.from("profiles").select("full_name").in("id", people)
+        await notifyAdmins(org, { kind: "shift", title: `Ingen er tjekket ind: ${place}`, body: `${(who ?? []).map((w) => w.full_name).filter(Boolean).join(", ") || "Medarbejderen"} skulle starte kl. ${at}.`, href: `/admin/vagtplan?vagt=${j.id}` })
+      }
+    }
+  }
+  return { nudged, missed }
+}
+
 /** Runs the sweep at most every 5 minutes per organization (called when anyone has the app open). */
 export async function sweepIfDue(org: Pick<Org, "id" | "name">) {
   try {
     const db = createAdminClient()
     const cutoff = new Date(Date.now() - 5 * MIN).toISOString()
     const { data: mine } = await db.from("organizations").update({ swept_at: new Date().toISOString() }).eq("id", org.id).or(`swept_at.is.null,swept_at.lt.${cutoff}`).select("id")
-    if (mine?.length) await sweepOpenEntries(org)
+    if (mine?.length) { await sweepOpenEntries(org); await sweepMissedStarts(org) }
   } catch (e) {
     console.error("sweep failed", e)
   }
