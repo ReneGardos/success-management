@@ -1,5 +1,5 @@
 import { createAdminClient } from "@/lib/supabase/admin"
-import { allowedDistance } from "@/lib/geo"
+import { wasInside } from "@/lib/geo"
 
 export type TimeEntry = {
   id: string
@@ -11,6 +11,8 @@ export type TimeEntry = {
   check_out_distance_m: number | null
   check_in_accuracy_m: number | null
   check_out_accuracy_m: number | null
+  check_in_inside: boolean | null
+  check_out_inside: boolean | null
   check_in_reason: string | null
   checklist_skipped_reason: string | null
   note: string | null
@@ -35,5 +37,5 @@ export const entryDurationMs = (e: TimeEntry) => (e.check_out_at ? new Date(e.ch
 export const entryPlace = (e: TimeEntry) => e.job?.location?.name ?? e.job?.title ?? e.job?.customer_name ?? "Uden vagt"
 export function entryFarAway(e: TimeEntry) {
   const radius = e.job?.location?.radius_m
-  return (e.check_in_distance_m ?? 0) > allowedDistance(radius, e.check_in_accuracy_m) || (e.check_out_distance_m ?? 0) > allowedDistance(radius, e.check_out_accuracy_m)
+  return wasInside(e.check_in_inside, e.check_in_distance_m, radius, e.check_in_accuracy_m) === false || wasInside(e.check_out_inside, e.check_out_distance_m, radius, e.check_out_accuracy_m) === false
 }

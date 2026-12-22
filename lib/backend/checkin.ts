@@ -1,8 +1,9 @@
 import { createAdminClient } from "@/lib/supabase/admin"
-import { distanceMeters, geocodeAddress } from "@/lib/geo"
+import { geocodeAddress } from "@/lib/geo"
+import { judge, type Boundary } from "@/lib/parcel"
 
 export type Position = { lat: number; lng: number; accuracy: number } | null
-export type Place = { id: string; name: string; address: string; lat: number | null; lng: number | null; radius_m: number; require_gps: boolean; checkout_checklist: boolean; customer_id: string | null }
+export type Place = { id: string; name: string; address: string; lat: number | null; lng: number | null; radius_m: number; boundary: Boundary | null; require_gps: boolean; checkout_checklist: boolean; customer_id: string | null }
 
 /** Positions come from the browser: only real coordinates are used, anything else counts as "no GPS". */
 export function cleanPosition(pos: Position | undefined): Position {
@@ -25,7 +26,7 @@ export function queuedTime(at?: string) {
 /** The shift's location. A missing position is looked up from the address once and saved. */
 export async function jobPlace(orgId: string, jobId: string): Promise<Place | null> {
   const db = createAdminClient()
-  const { data } = await db.from("jobs").select("location:locations(id, name, address, lat, lng, radius_m, require_gps, checkout_checklist, customer_id)").eq("org_id", orgId).eq("id", jobId).maybeSingle()
+  const { data } = await db.from("jobs").select("location:locations(id, name, address, lat, lng, radius_m, boundary, require_gps, checkout_checklist, customer_id)").eq("org_id", orgId).eq("id", jobId).maybeSingle()
   const loc = (data?.location as unknown as Place | null) ?? null
   if (!loc) return null
   if ((loc.lat === null || loc.lng === null) && loc.address) {
@@ -39,7 +40,5 @@ export async function jobPlace(orgId: string, jobId: string): Promise<Place | nu
   return loc
 }
 
-export function distanceTo(place: Pick<Place, "lat" | "lng"> | null, pos: Position) {
-  if (!pos || !place || place.lat === null || place.lng === null) return null
-  return distanceMeters(pos.lat, pos.lng, place.lat, place.lng)
-}
+/** Where the phone is compared to the location: distance to the ground and whether it counts as being there. */
+export const placeFix = (place: Pick<Place, "lat" | "lng" | "radius_m" | "boundary"> | null, pos: Position) => (pos ? judge(place, pos.lat, pos.lng, pos.accuracy) : null)

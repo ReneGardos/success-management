@@ -94,7 +94,7 @@ export default async function EmployeeToday({ searchParams }: { searchParams: Pr
           </div>
           {tick && tick.total > 0 && <div className="sf-bar" role="progressbar" aria-label="Tjekliste" aria-valuemin={0} aria-valuemax={tick.total} aria-valuenow={tick.done}><i style={{ width: `${(tick.done / tick.total) * 100}%` }} /></div>}
           {tick && tick.total > 0 && <span className="hero-sub">{tick.done} af {tick.total} opgaver krydset af</span>}
-          {!preview && current?.location && current.location.lat !== null && current.location.lng !== null && <LeftSiteNotice lat={current.location.lat} lng={current.location.lng} radius={current.location.radius_m} />}
+          {!preview && current?.location && current.location.lat !== null && current.location.lng !== null && <LeftSiteNotice lat={current.location.lat} lng={current.location.lng} radius={current.location.radius_m} boundary={current.location.boundary} />}
           {!openEntry.job_id && !preview && <><span className="hero-sub">Vagten er slettet af kontoret. Du kan stadig tjekke ud her.</span><EndLooseEntry entryId={String(openEntry.id)} /></>}
         </section>
       ) : nextToday ? (
@@ -103,7 +103,7 @@ export default async function EmployeeToday({ searchParams }: { searchParams: Pr
           <h1>{shiftName(nextToday)}</h1>
           <span className="hero-sub">{formatTime(nextToday.scheduled_start!)}{nextToday.scheduled_end ? `–${formatTime(nextToday.scheduled_end)}` : ""} · {new Date(nextToday.scheduled_start!).getTime() > Date.now() ? <Countdown until={nextToday.scheduled_start!} prefix="starter om" /> : "i gang nu"}</span>
           {shiftAddress(nextToday) && <span className="hero-sub">📍 {shiftAddress(nextToday)}</span>}
-          {!preview && <GeoStatus lat={nextToday.location?.lat ?? null} lng={nextToday.location?.lng ?? null} radius={nextToday.location?.radius_m ?? 200} address={shiftAddress(nextToday)} required={Boolean(nextToday.location?.require_gps)} />}
+          {!preview && <GeoStatus lat={nextToday.location?.lat ?? null} lng={nextToday.location?.lng ?? null} radius={nextToday.location?.radius_m ?? 200} boundary={nextToday.location?.boundary} address={shiftAddress(nextToday)} required={Boolean(nextToday.location?.require_gps)} />}
           {!preview && <SlideCheckIn jobId={nextToday.id} />}
           <div className="hero-row">
             {shiftAddress(nextToday) && <a href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(shiftAddress(nextToday)!)}`} target="_blank" rel="noreferrer" className="field-btn"><Navigation className="size-5" /> Vis vej</a>}

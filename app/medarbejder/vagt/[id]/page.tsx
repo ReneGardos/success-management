@@ -112,8 +112,7 @@ export default async function ShiftDetail({ params }: { params: Promise<{ id: st
           ) : canCheckIn ? (
             <>
               <h2>Tjek ind</h2>
-              <GeoStatus lat={loc?.lat ?? null} lng={loc?.lng ?? null} radius={loc?.radius_m ?? 200} address={addr} required={Boolean(loc?.require_gps)} />
-              {loc?.require_gps && <p className="pt-muted" style={{ margin: 0 }}>På dette sted kræves det, at du står ved adressen, når du tjekker ind. Virker GPS ikke, så scan QR-skiltet.</p>}
+              <GeoStatus lat={loc?.lat ?? null} lng={loc?.lng ?? null} radius={loc?.radius_m ?? 200} boundary={loc?.boundary} address={addr} required={Boolean(loc?.require_gps)} />
               <SlideCheckIn jobId={s.id} />
               {s.status === "scheduled" && <OnMyWay jobId={s.id} sentAt={s.on_way_at ?? null} />}
             </>

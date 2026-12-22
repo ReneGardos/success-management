@@ -4,11 +4,11 @@ import { revalidatePath } from "next/cache"
 import { requireRoleAction } from "@/lib/auth-guard"
 import { getViewAs } from "@/lib/view-as"
 import { createAdminClient } from "@/lib/supabase/admin"
-import { cleanPosition, distanceTo, jobPlace, queuedTime, type Position } from "@/lib/backend/checkin"
+import { cleanPosition, jobPlace, placeFix, queuedTime, type Position } from "@/lib/backend/checkin"
 import { notifyAdmins, notifyCustomer } from "@/lib/backend/notify"
 import { ensureReport } from "@/lib/backend/reports"
 import { openSupplyRequest } from "@/lib/backend/supplies"
-import { allowedDistance, metres } from "@/lib/geo"
+import { metres } from "@/lib/geo"
 import { unanswered, type FinishPayload } from "@/lib/finish"
 
 const uuid = /^[0-9a-f-]{36}$/i
@@ -81,11 +81,12 @@ export async function finishShift(p: FinishPayload, rawPos: Position, at?: strin
   if (!entry.check_out_at) {
     const late = queuedTime(at)
     const outAt = late && new Date(late).getTime() > new Date(entry.check_in_at).getTime() ? late : now
-    distance = distanceTo(place, pos)
-    outside = distance !== null && distance > allowedDistance(place?.radius_m, pos?.accuracy)
+    const fix = placeFix(place, pos)
+    distance = fix?.distance ?? null
+    outside = fix !== null && !fix.inside
     const { data: closed, error } = await db
       .from("time_entries")
-      .update({ check_out_at: outAt, ...(late ? { synced_late: true } : {}), check_out_lat: pos?.lat ?? null, check_out_lng: pos?.lng ?? null, check_out_accuracy_m: pos?.accuracy ?? null, check_out_distance_m: distance, km: Math.max(0, Math.min(1000, Number(p.km) || 0)), break_min: Math.max(0, Math.min(240, Math.round(Number(p.breakMin) || 0))), checklist_skipped_reason: skip || null, ...(officeNote ? { note: officeNote } : {}) })
+      .update({ check_out_at: outAt, ...(late ? { synced_late: true } : {}), check_out_lat: pos?.lat ?? null, check_out_lng: pos?.lng ?? null, check_out_accuracy_m: pos?.accuracy ?? null, check_out_distance_m: distance, check_out_inside: fix?.inside ?? null, km: Math.max(0, Math.min(1000, Number(p.km) || 0)), break_min: Math.max(0, Math.min(240, Math.round(Number(p.breakMin) || 0))), checklist_skipped_reason: skip || null, ...(officeNote ? { note: officeNote } : {}) })
       .eq("org_id", org.id).eq("id", entry.id).is("check_out_at", null).select("id")
     if (error || !closed) return { ok: false, message: "Kunne ikke tjekke ud. Prøv igen." }
   }

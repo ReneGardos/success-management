@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react"
 import { LocateFixed, MapPinOff, Navigation } from "lucide-react"
-import { allowedDistance, distanceMeters, metres } from "@/lib/geo"
+import { metres } from "@/lib/geo"
+import { judge, type Boundary } from "@/lib/parcel"
 
 type State = "idle" | "asking" | "ok" | "denied" | "unavailable"
 
@@ -10,9 +11,9 @@ type State = "idle" | "asking" | "ok" | "denied" | "unavailable"
  * Live "how far am I from the location" line above the check-in slider.
  * Starts by itself when location access is already granted; otherwise the employee taps to allow it.
  */
-export default function GeoStatus({ lat, lng, radius, address, required }: { lat: number | null; lng: number | null; radius: number; address?: string; required?: boolean }) {
+export default function GeoStatus({ lat, lng, radius, address, required, boundary = null }: { lat: number | null; lng: number | null; radius: number; address?: string; required?: boolean; boundary?: Boundary | null }) {
   const [state, setState] = useState<State>("idle")
-  const [fix, setFix] = useState<{ d: number | null; acc: number } | null>(null)
+  const [fix, setFix] = useState<{ d: number | null; near: boolean; acc: number } | null>(null)
   const watch = useRef<number | null>(null)
 
   function start() {
@@ -21,7 +22,8 @@ export default function GeoStatus({ lat, lng, radius, address, required }: { lat
     setState((s) => (s === "ok" ? s : "asking"))
     watch.current = navigator.geolocation.watchPosition(
       (p) => {
-        setFix({ d: lat !== null && lng !== null ? distanceMeters(p.coords.latitude, p.coords.longitude, lat, lng) : null, acc: Math.round(p.coords.accuracy) })
+        const j = judge({ lat, lng, radius_m: radius, boundary }, p.coords.latitude, p.coords.longitude, p.coords.accuracy)
+        setFix({ d: j?.distance ?? null, near: Boolean(j?.inside), acc: Math.round(p.coords.accuracy) })
         setState("ok")
       },
       (e) => {
@@ -62,12 +64,12 @@ export default function GeoStatus({ lat, lng, radius, address, required }: { lat
   )
   if (state === "unavailable") return <p className="geo is-far"><MapPinOff className="size-5" /> <span><strong>Kunne ikke finde din position</strong><small>Gå udenfor eller hen til et vindue, og prøv igen. <button type="button" className="geo-retry" onClick={start}>Prøv igen</button></small></span></p>
   if (!fix || fix.d === null) return <p className="geo is-near"><LocateFixed className="size-5" /> <span><strong>Din position er fundet</strong><small>Nøjagtighed ±{fix?.acc ?? "?"} m. Positionen gemmes, når du tjekker ind.</small></span></p>
-  const near = fix.d <= allowedDistance(radius, fix.acc)
+  const near = fix.near
   return (
     <p className={`geo ${near ? "is-near" : "is-far"}`}>
       {near ? <LocateFixed className="size-5" /> : <Navigation className="size-5" />}
       <span>
-        <strong>{near ? `Du er ved stedet (${metres(fix.d)})` : `Du er ${metres(fix.d)} fra stedet`}</strong>
+        <strong>{near ? fix.d === 0 ? "Du er på stedet" : `Du er ved stedet (${metres(fix.d)})` : `Du er ${metres(fix.d)} fra ${boundary ? "grunden" : "stedet"}`}</strong>
         <small>{near ? `Klar til check-in · nøjagtighed ±${fix.acc} m` : `Tjek ind, når du er fremme${address ? ` på ${address}` : ""}. ${required ? "Her kan du først tjekke ind, når du er fremme." : "Tjekker du ind herfra, spørger vi om årsagen."}`}</small>
       </span>
     </p>

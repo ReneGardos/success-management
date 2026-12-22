@@ -5,6 +5,7 @@ import { loadLocations } from "@/lib/backend/shifts"
 import { mapsLink } from "@/lib/geo"
 import UseMyPosition from "@/components/use-my-position"
 import GeofenceMap from "@/components/geofence-map"
+import { cadastreConfigured } from "@/lib/backend/ground"
 import { saveLocation, toggleLocation } from "./actions"
 
 export const dynamic = "force-dynamic"
@@ -27,8 +28,8 @@ function LocationFields({ location, customers }: { location?: Awaited<ReturnType
       <label className="span-2">Adgang – øvrigt<textarea name="access_notes" rows={2} defaultValue={location?.access_notes ?? ""} placeholder="Hvilken indgang, hvor rengøringsrummet er, hvem man melder sig hos…" /></label>
       <label className="span-2">Sådan gør vi her (vises på vagten)<textarea name="instructions" rows={4} defaultValue={location?.instructions ?? ""} placeholder={"Fx\nStart i køkkenet.\nBrug kun den grønne klud på toiletterne.\nLås og slå alarmen til, når du går."} /></label>
       <p className="span-2" style={{ margin: 0, fontSize: ".85rem", opacity: 0.75 }}>Koder vises kun for medarbejdere, der er sat på en vagt på stedet – ikke på ledige vagter.</p>
-      <label>Tjek-ind radius (meter)<input name="radius_m" type="number" min={50} max={2000} defaultValue={location?.radius_m ?? 200} /></label>
-      <label className="admin-check-row"><input type="checkbox" name="require_gps" defaultChecked={Boolean(location?.require_gps)} /> Kræv, at medarbejderen står inden for radius ved check-in (QR-skiltet virker altid)</label>
+      <label>Radius i meter (bruges kun, hvis grunden ikke er valgt på kortet)<input name="radius_m" type="number" min={50} max={2000} defaultValue={location?.radius_m ?? 200} /></label>
+      <label className="admin-check-row"><input type="checkbox" name="require_gps" defaultChecked={location?.require_gps !== false} /> Medarbejderen kan kun tjekke ind på virksomhedens grund</label>
       <label className="admin-check-row span-2"><input type="checkbox" name="checkout_checklist" defaultChecked={location?.checkout_checklist !== false} /> Tjeklisten skal gennemgås, før medarbejderen kan tjekke ud</label>
       <div className="admin-form-actions span-2"><button type="submit" className="admin-primary">Gem sted</button></div>
     </div>
@@ -51,8 +52,10 @@ export default async function LocationsPage({ searchParams }: { searchParams: Pr
         <p className="admin-eyebrow">{org.name} / Steder</p>
         <div className="admin-workspace-heading"><div><h1>Steder</h1><p>Kunder og adresser, hvor der gøres rent. Positionen bruges, når medarbejderne tjekker ind.</p></div></div>
 
-        {gemt === "1" && <p className="admin-notice is-ok" role="status">Stedet er gemt, og positionen er fundet på kortet.</p>}
+        {gemt === "1" && <p className="admin-notice is-ok" role="status">Stedet er gemt, og positionen er fundet på kortet. Åbn stedet for at se området.</p>}
         {gemt === "uden-position" && <p className="admin-notice" role="status">Stedet er gemt, men adressen blev ikke fundet. Skriv postnummer og by med, eller åbn stedet og sæt punktet på kortet.</p>}
+        {gemt === "uden-grund" && <p className="admin-notice" role="status">Stedet er gemt, men grunden blev ikke fundet automatisk. Åbn stedet, og vælg eller tegn den på kortet.</p>}
+        {!cadastreConfigured() && <p className="admin-notice" role="status">Matriklen er ikke slået til endnu, så der bruges bygningens omrids. Læg en gratis nøgle fra Datafordeleren ind i Vercel som DATAFORDELER_API_KEY.</p>}
         {fejl && <p className="admin-notice is-error" role="alert">{fejl}</p>}
         {error && <p className="admin-notice is-error" role="alert">{error}</p>}
 
@@ -77,12 +80,12 @@ export default async function LocationsPage({ searchParams }: { searchParams: Pr
                 {!(l.door_code || l.key_info || l.access_notes) && <span className="admin-badge status-new">Mangler kode/adgang</span>}
                 {!taskCount.get(l.id) ? <span className="admin-badge status-new">Mangler tjekliste</span> : <span className="admin-badge">{taskCount.get(l.id)} opgaver</span>}
                 {!l.customer_id && <span className="admin-badge status-new">Mangler kunde</span>}
-                {l.require_gps && <span className="admin-badge status-won">GPS kræves</span>}
-                <span className={`admin-badge ${l.lat !== null ? "" : "status-new"}`}>{l.lat !== null ? `Position · ${l.radius_m} m` : "Mangler position"}</span>
+                {!l.require_gps && <span className="admin-badge status-new">Check-in tilladt overalt</span>}
+                <span className={`admin-badge ${l.boundary ? "status-won" : "status-new"}`}>{l.lat === null ? "Mangler position" : l.boundary ? l.boundary_label ?? "Grund valgt" : `Kun cirkel · ${l.radius_m} m`}</span>
               </summary>
               <div className="admin-location-body">
                 <p className="admin-inline-form"><a href={`/admin/steder/${l.id}`} className="admin-primary">Tjekliste og produkter</a> <a href={mapsLink(l.address)} target="_blank" rel="noreferrer">Vis på kort</a> <UseMyPosition id={l.id} /></p>
-                <GeofenceMap id={l.id} lat={l.lat} lng={l.lng} radius={l.radius_m} address={l.address} />
+                <GeofenceMap id={l.id} lat={l.lat} lng={l.lng} radius={l.radius_m} boundary={l.boundary ?? null} source={l.boundary_source ?? null} label={l.boundary_label ?? null} search={/\b\d{4}\b/.test(l.address) ? l.address : `${l.name}, ${l.address}`} />
                 <form action={saveLocation}><LocationFields location={l} customers={customers} /></form>
                 <form action={toggleLocation} className="admin-job-delete">
                   <input type="hidden" name="id" value={l.id} />

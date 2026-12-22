@@ -1,8 +1,8 @@
-import { allowedDistance } from "@/lib/geo"
+import { wasInside } from "@/lib/geo"
 
 /** Pure calculations behind "Nøgletal": no database access, so the numbers are easy to check. */
 export type JobRow = { id: string; status: string; title: string | null; customer_name: string | null; scheduled_start: string; scheduled_end: string | null; max_staff: number | null; location_id: string | null; location: { name: string; radius_m: number } | null; assigned: { employee_id: string }[] | null }
-export type EntryRow = { id: string; job_id: string | null; employee_id: string; check_in_at: string; check_out_at: string | null; break_min: number | null; method: string | null; check_in_distance_m: number | null; check_in_accuracy_m: number | null; check_in_reason: string | null; check_out_distance_m: number | null; check_out_accuracy_m: number | null; checklist_skipped_reason: string | null; auto_closed_at: string | null }
+export type EntryRow = { id: string; job_id: string | null; employee_id: string; check_in_at: string; check_out_at: string | null; break_min: number | null; method: string | null; check_in_distance_m: number | null; check_in_accuracy_m: number | null; check_in_inside?: boolean | null; check_in_reason: string | null; check_out_distance_m: number | null; check_out_accuracy_m: number | null; checklist_skipped_reason: string | null; auto_closed_at: string | null }
 export type ReportRow = { id: string; job_id: string | null; location_id: string | null; employee_id: string | null; status: string; customer_rating: number | null }
 export type ItemRow = { report_id: string; label: string; done: boolean; note: string | null }
 
@@ -45,7 +45,7 @@ export function buildVisits(jobs: JobRow[], entries: EntryRow[], reports: Report
     const reps = repByJob.get(j.id) ?? []
     const rated = reps.map((r) => r.customer_rating).filter((r): r is number => r !== null && r !== undefined).map(Number)
     const tasks = reps.map((r) => score.get(r.id) ?? [0, 0]).reduce((a, s) => [a[0] + s[0], a[1] + s[1]], [0, 0])
-    const near = (d: number | null, acc: number | null) => d !== null && d <= allowedDistance(j.location?.radius_m, acc)
+    const at = first ? wasInside(first.check_in_inside, first.check_in_distance_m, j.location?.radius_m, first.check_in_accuracy_m) : null
     out.push({
       id: j.id, start: j.scheduled_start, end: j.scheduled_end, locationId: j.location_id, place: j.location?.name ?? j.title ?? j.customer_name ?? "Vagt",
       employees: es.length ? [...new Set(es.map((e) => e.employee_id))] : people,
@@ -54,7 +54,7 @@ export function buildVisits(jobs: JobRow[], entries: EntryRow[], reports: Report
       checkOut: open ? null : es.map((e) => e.check_out_at!).sort().at(-1) ?? null,
       delayMin: first ? Math.round((new Date(first.check_in_at).getTime() - start) / 60000) : null,
       plannedH: planned, actualH: actual,
-      gps: !first ? null : first.check_in_distance_m !== null ? (near(first.check_in_distance_m, first.check_in_accuracy_m) ? "ok" : "far") : first.method === "qr" ? "ok" : "none",
+      gps: !first ? null : at !== null ? (at ? "ok" : "far") : first.method === "qr" ? "ok" : "none",
       distanceM: first?.check_in_distance_m ?? null,
       reason: es.map((e) => e.check_in_reason).filter(Boolean).join("; ") || null,
       skipped: es.map((e) => e.checklist_skipped_reason).filter(Boolean).join("; ") || null,

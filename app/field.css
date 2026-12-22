@@ -855,3 +855,6 @@ a.pt-row { color: var(--primary); font-weight: 600; }
 .hero .geo { text-transform: none; letter-spacing: 0; font-size: 1rem; font-weight: 400; }
 .hero .geo.is-near { color: #085D3A; }
 .hero .geo.is-far { color: #7A2E0E; }
+.why .why-go { background: var(--primary); border-color: var(--primary); color: #fff; text-align: center; }
+.why details summary { cursor: pointer; min-height: 40px; display: flex; align-items: center; font-weight: 650; text-decoration: underline; }
+.why details p { margin: 0 0 8px; font-size: .92rem; font-weight: 400; color: inherit; text-transform: none; letter-spacing: 0; }

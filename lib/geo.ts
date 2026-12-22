@@ -8,8 +8,11 @@ export function distanceMeters(lat1: number, lng1: number, lat2: number, lng2: n
   return Math.round(2 * r * Math.asin(Math.sqrt(a)))
 }
 
-/** How far from the point still counts as "at the location": the radius plus the phone's own inaccuracy (max 150 m). */
-export const allowedDistance = (radius: number | null | undefined, accuracy: number | null | undefined) => (radius ?? 200) + Math.min(150, Math.max(0, Math.round(accuracy ?? 0)))
+/** Used when the ground is not known: the radius plus the phone's own inaccuracy (max 50 m). */
+export const allowedDistance = (radius: number | null | undefined, accuracy: number | null | undefined) => (radius ?? 200) + Math.min(50, Math.max(0, Math.round(accuracy ?? 0)))
+
+/** Stored verdict from check-in/out when there is one, otherwise the old circle rule. Null distance: no position. */
+export const wasInside = (inside: boolean | null | undefined, distance: number | null | undefined, radius: number | null | undefined, accuracy: number | null | undefined) => inside ?? (distance === null || distance === undefined ? null : distance <= allowedDistance(radius, accuracy))
 
 export const metres = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(1).replace(".", ",")} km` : `${Math.round(m)} m`)
 

@@ -3,7 +3,7 @@
 import { useRef, useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
 import { ChevronsRight, Loader2 } from "lucide-react"
-import { checkIn } from "@/app/medarbejder/actions"
+import { askForCheckIn, checkIn } from "@/app/medarbejder/actions"
 import { clock, enqueue, looksOffline, type Pos } from "@/lib/offline-queue"
 import { bestPosition } from "@/lib/position"
 
@@ -22,6 +22,8 @@ export default function SlideCheckIn({ jobId, label = "Skub for at tjekke ind" }
   const [msg, setMsg] = useState("")
   const [queuedAt, setQueuedAt] = useState("")
   const [ask, setAsk] = useState<{ kind: "far" | "nogps"; pos: Pos } | null>(null)
+  const [blocked, setBlocked] = useState<{ pos: Pos } | null>(null)
+  const [asked, setAsked] = useState(false)
   const [other, setOther] = useState("")
   const max = () => (track.current ? track.current.clientWidth - 56 : 200)
 
@@ -41,6 +43,7 @@ export default function SlideCheckIn({ jobId, label = "Skub for at tjekke ind" }
         if (navigator.onLine === false) return await park()
         const r = await checkIn(jobId, pos, undefined, reason)
         setMsg(r.message)
+        setBlocked(r.blocked ? { pos } : null)
         setAsk(r.needsReason ? { kind: r.needsReason, pos } : null)
         if (r.ok) { navigator.vibrate?.(40); router.refresh() } else setX(0)
       } catch (e) {
@@ -50,6 +53,26 @@ export default function SlideCheckIn({ jobId, label = "Skub for at tjekke ind" }
     })
   }
   if (queuedAt) return <div className="slide-wrap"><p className="geo is-far"><span><strong>Check-in kl. {clock(queuedAt)} venter på net</strong><small>Det er gemt på telefonen og sendes automatisk. Du kan gå i gang.</small></span></p></div>
+  if (blocked) return (
+    <div className="slide-wrap">
+      <div className="why" role="group" aria-label="Kan ikke tjekke ind">
+        <strong role="status">{msg}</strong>
+        <button type="button" className="why-go" disabled={pending} onClick={() => fire()}>{pending ? "Finder din position…" : "Jeg er fremme – prøv igen"}</button>
+        {!asked && (
+          <details>
+            <summary>Er du på stedet, og virker det ikke?</summary>
+            <p>Scan QR-skiltet, hvis der hænger et. Ellers kan kontoret åbne for vagten.</p>
+            <div className="why-other">
+              <input value={other} onChange={(e) => setOther(e.target.value)} maxLength={200} placeholder="Hvad er galt?" aria-label="Hvad er galt?" />
+              <button type="button" disabled={pending || other.trim().length < 3} onClick={() => start(async () => {
+                try { const r = await askForCheckIn(jobId, blocked.pos, other); setMsg(r.message); if (r.ok) setAsked(true) } catch { setMsg("Beskeden blev ikke sendt. Ring til kontoret.") }
+              })}>Spørg kontoret</button>
+            </div>
+          </details>
+        )}
+      </div>
+    </div>
+  )
   if (ask) return (
     <div className="slide-wrap">
       <div className="why" role="group" aria-label="Årsag">

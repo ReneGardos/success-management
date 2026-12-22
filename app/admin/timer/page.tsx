@@ -102,7 +102,7 @@ export default async function HoursPage({ searchParams }: { searchParams: Promis
                 {e.checklist_skipped_reason && <span className="admin-badge status-new">Uden tjekliste</span>}
               </summary>
               <div className="admin-location-body">
-                <p className="admin-form-hint">Ind: {e.check_in_distance_m !== null ? `${e.check_in_distance_m} m fra stedet` : "ingen position"}{e.check_in_accuracy_m ? ` (GPS ±${Math.round(e.check_in_accuracy_m)} m)` : ""} · Ud: {e.check_out_at ? (e.check_out_distance_m !== null ? `${e.check_out_distance_m} m fra stedet` : "ingen position") : "ikke tjekket ud"}</p>
+                <p className="admin-form-hint">Ind: {e.check_in_distance_m !== null ? `${e.check_in_inside && e.check_in_distance_m === 0 ? "på stedet" : `${metres(e.check_in_distance_m)} fra stedet`}` : "ingen position"}{e.check_in_accuracy_m ? ` (GPS ±${Math.round(e.check_in_accuracy_m)} m)` : ""} · Ud: {e.check_out_at ? (e.check_out_distance_m !== null ? `${e.check_out_inside && e.check_out_distance_m === 0 ? "på stedet" : `${metres(e.check_out_distance_m)} fra stedet`}` : "ingen position") : "ikke tjekket ud"}</p>
                 {e.check_in_reason && <p className="admin-job-notes is-employee">Forklaring ved check-in: {e.check_in_reason}</p>}
                 {e.checklist_skipped_reason && <p className="admin-job-notes is-employee">Tjekliste ikke gennemgået: {e.checklist_skipped_reason}</p>}
                 {e.note && <p className="admin-job-notes is-employee">{e.note}</p>}
