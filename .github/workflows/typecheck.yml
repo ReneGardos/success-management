@@ -20,3 +20,6 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: TypeScript
         run: pnpm exec tsc --noEmit --pretty false
+      - name: Tests
+        if: always()
+        run: pnpm test

@@ -1,6 +1,6 @@
 import { createAdminClient } from "@/lib/supabase/admin"
 import { loadOpenEntries } from "@/lib/backend/attendance"
-import { addDays, copenhagenToIso, todayLocal } from "@/lib/time"
+import { addDays, copenhagenToIso, dayKey, todayLocal } from "@/lib/time"
 
 export type Attention = { key: string; tone: "bad" | "warn" | "info"; title: string; sub: string; href: string; entryId?: string; plannedEnd?: string | null }
 
@@ -42,7 +42,7 @@ export async function loadAttention(orgId: string): Promise<Attention[]> {
   const gaps = (upcoming ?? []).filter((j) => (count.get(String(j.id)) ?? 0) < Number(j.max_staff ?? 1))
   for (const j of gaps.slice(0, 4)) {
     const have = count.get(String(j.id)) ?? 0
-    out.push({ key: `gap-${j.id}`, tone: have === 0 ? "bad" : "warn", title: have === 0 ? `Ingen på vagten: ${place(j)}` : `Mangler ${Number(j.max_staff ?? 1) - have} på ${place(j)}`, sub: `${day(String(j.scheduled_start))} kl. ${time(String(j.scheduled_start))}`, href: `/admin/vagtplan?visning=tavle&dato=${String(j.scheduled_start).slice(0, 10)}&vagt=${j.id}#folk` })
+    out.push({ key: `gap-${j.id}`, tone: have === 0 ? "bad" : "warn", title: have === 0 ? `Ingen på vagten: ${place(j)}` : `Mangler ${Number(j.max_staff ?? 1) - have} på ${place(j)}`, sub: `${day(String(j.scheduled_start))} kl. ${time(String(j.scheduled_start))}`, href: `/admin/vagtplan?visning=tavle&dato=${dayKey(String(j.scheduled_start))}&vagt=${j.id}#folk` })
   }
   if (gaps.length > 4) out.push({ key: "gap-more", tone: "warn", title: `${gaps.length - 4} flere vagter mangler folk`, sub: "De næste 7 dage", href: "/admin/vagtplan" })
 
@@ -53,6 +53,18 @@ export async function loadAttention(orgId: string): Promise<Attention[]> {
     return e.check_in_lat === null || (e.check_in_distance_m !== null && Number(e.check_in_distance_m) > radius)
   })
   for (const e of odd.slice(0, 3)) out.push({ key: `far-${e.id}`, tone: "warn", title: `${name.get(String(e.employee_id)) ?? "En medarbejder"}: ${e.check_in_lat === null ? "check-in uden GPS" : `check-in ${e.check_in_distance_m} m fra stedet`}`, sub: `${(e.job as unknown as { location: { name: string } | null } | null)?.location?.name ?? "Vagt"} · ${day(String(e.check_in_at))} kl. ${time(String(e.check_in_at))}`, href: "/admin/timer" })
+
+  // 4a) Staffed shifts that should have started, but where nobody has checked in
+  const { data: silent } = await db.from("jobs").select("id, title, customer_name, scheduled_start, location:locations(name)").eq("org_id", orgId).eq("status", "scheduled").gte("scheduled_start", copenhagenToIso(addDays(today, -14), "00:00")!).lt("scheduled_start", new Date(Date.now() - 15 * 60000).toISOString()).order("scheduled_start", { ascending: false }).limit(200)
+  const silentIds = (silent ?? []).map((j) => String(j.id))
+  const { data: silentStaff } = silentIds.length ? await db.from("job_assignments").select("job_id, employee_id").eq("org_id", orgId).in("job_id", silentIds) : { data: [] }
+  const { data: silentEntries } = silentIds.length ? await db.from("time_entries").select("job_id").eq("org_id", orgId).in("job_id", silentIds) : { data: [] }
+  const started = new Set((silentEntries ?? []).map((e) => String(e.job_id)))
+  const missed = (silent ?? []).filter((j) => !started.has(String(j.id)) && (silentStaff ?? []).some((a) => String(a.job_id) === String(j.id)))
+  const missedToday = missed.filter((j) => new Date(String(j.scheduled_start)).toLocaleDateString("sv-SE", { timeZone: "Europe/Copenhagen" }) === today)
+  for (const j of missedToday.slice(0, 3)) out.push({ key: `silent-${j.id}`, tone: "bad", title: `Ingen har tjekket ind: ${place(j)}`, sub: `Skulle starte i dag kl. ${time(String(j.scheduled_start))}`, href: `/admin/vagtplan?visning=tavle&dato=${today}&vagt=${j.id}#folk` })
+  const earlier = missed.length - missedToday.length
+  if (earlier > 0) { const f = missed.find((j) => !missedToday.includes(j))!; out.push({ key: "silent-old", tone: "warn", title: `${earlier} vagt${earlier === 1 ? "" : "er"} uden check-in de sidste 14 dage`, sub: `Senest ${place(f)} ${day(String(f.scheduled_start))}. Timerne mangler i lønnen.`, href: `/admin/vagtplan?visning=tavle&dato=${dayKey(String(f.scheduled_start))}` }) }
 
   // 4) Worked shifts without a submitted report
   const wIds = (worked ?? []).map((j) => String(j.id))
