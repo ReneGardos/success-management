@@ -20,6 +20,7 @@ export default async function CustomerLayout({ children }: { children: React.Rea
       root="/kunde"
       preview={p.preview}
       acting={p.acting}
+      viewer={p.user.id}
       canSwitch={p.ctx.memberships.length > 1}
       items={[
         { href: "/kunde", label: "Oversigt", icon: "home" },

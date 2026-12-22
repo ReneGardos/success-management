@@ -21,6 +21,7 @@ export default async function EmployeeLayout({ children }: { children: React.Rea
       root="/medarbejder"
       preview={p.preview}
       acting={p.acting}
+      viewer={p.user.id}
       canSwitch={p.ctx.memberships.length > 1}
       items={[
         { href: "/medarbejder", label: "I dag", icon: "home" },
