@@ -1,5 +1,6 @@
 import Link from "next/link"
 import { Bell, CalendarClock, FileClock, Mail, Play, Receipt, Repeat, Trash2, Zap } from "lucide-react"
+import { MAIL_MONTHS, mailPreview, mailText } from "@/lib/backend/retention"
 import { requireRolePage } from "@/lib/auth-guard"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { loadAutomation } from "@/lib/backend/automation"
@@ -13,12 +14,13 @@ export const metadata = { title: "Automatisering" }
 const weekdays = ["Mandag", "Tirsdag", "Onsdag", "Torsdag", "Fredag", "Lørdag", "Søndag"]
 const kindIcon: Record<string, typeof Zap> = { invoice: Receipt, reminder: FileClock, followup: Mail, nudge: Bell, digest: CalendarClock, cleanup: Trash2, error: Zap }
 
-export default async function AutomationPage({ searchParams }: { searchParams: Promise<{ gemt?: string; koert?: string }> }) {
+export default async function AutomationPage({ searchParams }: { searchParams: Promise<{ gemt?: string; koert?: string; fejl?: string }> }) {
   const { org } = await requireRolePage(["admin"], "/admin/automatisering")
   const sp = await searchParams
   const db = createAdminClient()
   const s = await loadAutomation(org.id)
   const today = todayLocal()
+  const mailCounts = await mailPreview(org.id)
   const [{ data: agreements }, { data: overdue }, { data: waiting }, { data: runs }] = await Promise.all([
     db.from("quotes").select("id, quote_number, title, recipient_company, recipient_name, billing, vat_rate, auto_invoice").eq("org_id", org.id).eq("status", "accepted").neq("billing", "one_time").order("accepted_at", { ascending: false }).limit(100),
     db.from("invoices").select("id, total").eq("org_id", org.id).eq("status", "sent").is("credit_of", null).lte("due_date", addDays(today, -s.reminder_after_days)).lt("reminder_count", s.reminder_max),
@@ -31,6 +33,12 @@ export default async function AutomationPage({ searchParams }: { searchParams: P
   const mrr = (agreements ?? []).filter((q) => q.auto_invoice).reduce((t, q) => t + monthlyOf(q), 0)
   const day = (n: number) => <select name="invoice_day" defaultValue={n}>{Array.from({ length: 28 }, (_, i) => <option key={i + 1} value={i + 1}>{i + 1}.</option>)}</select>
   const keepSelect = (name: string, value: number | null) => <select name={name} defaultValue={value ?? ""}><option value="">Slet ikke</option>{[...new Set([3, 6, 12, 24, 36, 60, ...(value ? [value] : [])])].sort((a, b) => a - b).map((m) => <option key={m} value={m}>Slet efter {m} måneder</option>)}</select>
+  const mailSelect = (
+    <select name="mail_keep_months" defaultValue={s.mail_keep_months ?? ""}>
+      <option value="">Slet ikke</option>
+      {[...new Set([...MAIL_MONTHS, ...(s.mail_keep_months ? [s.mail_keep_months] : [])])].sort((a, b) => a - b).map((m) => { const c = mailCounts?.get(m); return <option key={m} value={m}>{m} måneder{c ? ` – ${mailText(c) ? `sletter ${mailText(c)}` : "intet at slette nu"}` : ""}</option> })}
+    </select>
+  )
   return (
     <main className="admin-shell crm pg">
       <header className="crm-head">
@@ -41,6 +49,7 @@ export default async function AutomationPage({ searchParams }: { searchParams: P
         </div>
       </header>
       {sp.gemt && <p className="admin-notice is-ok" role="status">Gemt.</p>}
+      {sp.fejl && <p className="admin-notice is-error" role="alert">Indstillingerne blev ikke gemt. Prøv igen.</p>}
       {sp.koert && <p className="admin-notice is-ok" role="status">Kørt. {sp.koert === "0" ? "Der var intet at gøre lige nu." : `${sp.koert} handling${sp.koert === "1" ? "" : "er"} udført – se loggen herunder.`}</p>}
       <section className="crm-kpis">
         <div className="crm-kpi"><div className="crm-kpi-top"><span>Faste aftaler</span></div><div className="crm-kpi-row"><strong>{(agreements ?? []).length}</strong></div><div className="crm-kpi-foot"><small>{kr(mrr)} pr. md. faktureres automatisk</small></div></div>
@@ -75,11 +84,13 @@ export default async function AutomationPage({ searchParams }: { searchParams: P
           </div>
         </article>
         <article className="crm-card au-card au-wide">
-          <header><Trash2 className="size-5" /><div><h2>Slet gamle data</h2><p>Sletter automatisk hver nat. Det kan ikke fortrydes. Tid, afstand og om man var på stedet beholdes til løn og nøgletal.</p></div></header>
+          <header><Trash2 className="size-5" /><div><h2>Slet gamle data</h2><p>Sletter automatisk hver morgen og kan ikke fortrydes. Tid, afstand og om man var på stedet beholdes til løn og nøgletal.</p></div></header>
           <div className="au-fields au-3">
             <label>GPS-positioner fra check-in{keepSelect("gps_keep_months", s.gps_keep_months)}</label>
             <label>Besøgsstatistik fra hjemmesiden{keepSelect("stats_keep_months", s.stats_keep_months)}</label>
+            <label>Mails og henvendelser{mailSelect}</label>
           </div>
+          <p className="crm-note">Mails: Hele samtalen slettes, når der ikke er skrevet i den i perioden. Samtaler, I ikke har svaret på eller afsluttet, ulæste svar og samtaler med et åbent lead slettes ikke. Løse mails, der ikke hører til en henvendelse, slettes efter alder, også hvis de ikke er besvaret. Kunder, leads, tilbud og fakturaer beholdes, og mails i jeres egen mailboks røres ikke.</p>
         </article>
         <div className="au-save"><button type="submit" className="crm-btn crm-btn-primary">Gem automatisering</button></div>
       </form>

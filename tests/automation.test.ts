@@ -53,3 +53,20 @@ test("retention never reaches further than the chosen months", () => {
   assert.equal(cutoff(3, new Date("2027-05-31T12:00:00Z")).slice(0, 10), "2027-02-28")
   assert.equal(cutoff(12, new Date("2026-12-23T12:00:00Z")).slice(0, 10), "2025-12-23")
 })
+
+test("mail deletion counts first, deletes only when asked, and is off without a period", async () => {
+  const { cleanOldData, mailText, oldMail } = await import("../lib/backend/retention.ts")
+  assert.equal(mailText({ threads: 0, mails: 0, loose: 0 }), "")
+  assert.equal(mailText({ threads: 1, mails: 1, loose: 0 }), "1 samtale (1 mail)")
+  assert.equal(mailText({ threads: 3, mails: 0, loose: 2 }), "3 samtaler og 2 løse mails")
+  const calls: { p_dry: boolean; p_org: string }[] = []
+  const g = globalThis as { testDb?: unknown }
+  g.testDb = { rpc: async (_name: string, args: { p_dry: boolean; p_org: string }) => { calls.push(args); return { data: { threads: 2, mails: 5, loose: 0 }, error: null } } }
+  try {
+    const off = { gps_keep_months: null, stats_keep_months: null }
+    assert.deepEqual(await cleanOldData("o", { ...off, mail_keep_months: null }), []); assert.deepEqual(await cleanOldData("o", { ...off, mail_keep_months: 3 }), [])
+    assert.equal(calls.length, 0)
+    await oldMail("o", 12); assert.equal(calls[0].p_dry, true)
+    assert.deepEqual(await cleanOldData("o", { ...off, mail_keep_months: 12 }), ["Gamle mails slettet: 2 samtaler (5 mails)"]); assert.equal(calls[1].p_dry, false)
+  } finally { delete g.testDb }
+})
