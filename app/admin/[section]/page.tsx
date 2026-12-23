@@ -1,6 +1,4 @@
-import Link from "next/link"
 import { notFound } from "next/navigation"
-import { ArrowLeft } from "lucide-react"
 import { requireRolePage } from "@/lib/auth-guard"
 import { createAdminClient } from "@/lib/supabase/admin"
 import AdminRecordTable from "@/components/admin-record-table"
@@ -88,10 +86,8 @@ export default async function AdminWorkspace({ params }: { params: Promise<{ sec
   const rows = (records ?? []) as Record<string, unknown>[]
 
   return (
-    <main className="admin-shell">
+    <main className="admin-shell pg">
       <div className="admin-workspace">
-        <Link href="/admin" className="admin-back"><ArrowLeft className="size-4" /> Tilbage til overblik</Link>
-        <p className="admin-eyebrow">Administration / {page.title}</p>
         <div className="admin-workspace-heading"><div><h1>{page.title}</h1><p>{page.intro}</p></div></div>
         <div className="admin-record-summary"><strong>{count ?? rows.length}</strong><span>registrerede poster</span></div>
         {loadError ? (

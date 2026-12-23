@@ -22,8 +22,8 @@ export default async function FeedbackPage({ searchParams }: { searchParams: Pro
   for (const p of photos ?? []) byFeedback.set(String(p.feedback_id), [...(byFeedback.get(String(p.feedback_id)) ?? []), { id: p.id, url: urls.get(String(p.path)) ?? null, caption: p.caption }])
 
   return (
-    <main className="admin-shell crm">
-      <header className="crm-head"><div><p className="crm-kicker">{org.name}</p><h1>Kundefeedback</h1><p className="crm-head-sub">Kommentarer og billeder fra kunderne om ting, der skal forbedres.</p></div></header>
+    <main className="admin-shell crm pg">
+      <header className="crm-head"><div><h1>Kundefeedback</h1><p className="crm-head-sub">Kommentarer og billeder fra kunderne om ting, der skal forbedres.</p></div></header>
       <nav className="crm-tabs" aria-label="Filter">{[["open", "Ubehandlede"], ["handled", "Behandlede"], ["alle", "Alle"]].map(([v, l]) => <Link key={v} href={`?vis=${v}`} aria-current={vis === v ? "page" : undefined}>{l}</Link>)}</nav>
       <div className="crm-pairs">
         {(rows ?? []).map((f) => {

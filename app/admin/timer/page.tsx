@@ -34,24 +34,31 @@ export default async function HoursPage({ searchParams }: { searchParams: Promis
   const exportUrl = `/api/admin/timer-csv?fra=${start}&til=${nextStart}${sp.medarbejder ? `&medarbejder=${sp.medarbejder}` : ""}`
 
   return (
-    <main className="admin-shell">
+    <main className="admin-shell pg">
       <div className="admin-workspace">
-        <p className="admin-eyebrow">{org.name} / Timer</p>
         <div className="admin-workspace-heading">
           <div><h1>Timer</h1><p>{label} · {entries.length} registreringer{flagged ? ` · ${flagged} tjekket ind langt fra stedet` : ""}</p></div>
           <div className="admin-week-nav">
+            <nav className="cal-switch" aria-label="Periode">
+              <Link href={`?uge=${start}${sp.medarbejder ? `&medarbejder=${sp.medarbejder}` : ""}`} aria-current={!monthMode ? "page" : undefined}>Uge</Link>
+              <Link href={`?periode=maaned&uge=${start}${sp.medarbejder ? `&medarbejder=${sp.medarbejder}` : ""}`} aria-current={monthMode ? "page" : undefined}>Måned</Link>
+            </nav>
             <Link href={`?${qs({ uge: prevStart })}`} aria-label="Forrige periode"><ChevronLeft className="size-4" /></Link>
             <Link href={`?${qs({ uge: today })}`}>Nu</Link>
             <Link href={`?${qs({ uge: nextStart })}`} aria-label="Næste periode"><ChevronRight className="size-4" /></Link>
-            <a href={exportUrl} className="admin-primary"><Download className="size-4" /> Excel</a>
-            <form action={approveEntries}><input type="hidden" name="from" value={start} /><input type="hidden" name="to" value={nextStart} />{sp.medarbejder && <input type="hidden" name="employee" value={sp.medarbejder} />}<button type="submit" className="admin-primary">✓ Godkend {unapproved} timer</button></form>
-            <Link href={`/admin/loen?fra=${start}&til=${nextStart}`}>Løn</Link>
           </div>
         </div>
 
-        <nav className="admin-tabs" aria-label="Periode og medarbejder">
-          <Link href={`?uge=${start}${sp.medarbejder ? `&medarbejder=${sp.medarbejder}` : ""}`} aria-current={!monthMode ? "page" : undefined}>Uge</Link>
-          <Link href={`?periode=maaned&uge=${start}${sp.medarbejder ? `&medarbejder=${sp.medarbejder}` : ""}`} aria-current={monthMode ? "page" : undefined}>Måned</Link>
+        <div className="pg-bar pg-todo">
+          <p><strong>{formatDuration([...totals.values()].reduce((a, b) => a + b, 0))}</strong> i alt{unapproved ? `. ${unapproved} registrering${unapproved === 1 ? "" : "er"} mangler godkendelse.` : entries.length ? ". Alt er godkendt." : "."}</p>
+          <div className="crm-head-actions">
+            <a href={exportUrl} className="crm-btn"><Download className="size-4" /> Excel</a>
+            <Link href={`/admin/loen?fra=${start}&til=${nextStart}`} className="crm-btn">Se løn</Link>
+            {unapproved > 0 && <form action={approveEntries}><input type="hidden" name="from" value={start} /><input type="hidden" name="to" value={nextStart} />{sp.medarbejder && <input type="hidden" name="employee" value={sp.medarbejder} />}<button type="submit" className="crm-btn crm-btn-primary">Godkend {unapproved}</button></form>}
+          </div>
+        </div>
+
+        <nav className="admin-tabs" aria-label="Medarbejder">
           <Link href={`?${new URLSearchParams({ ...(monthMode ? { periode: "maaned" } : {}), uge: start }).toString()}`} aria-current={!sp.medarbejder ? "page" : undefined}>Alle</Link>
           {staff.map((s) => <Link key={s.id} href={`?${qs({ uge: start, medarbejder: s.id })}`} aria-current={sp.medarbejder === s.id ? "page" : undefined}>{s.name.split(" ")[0]}</Link>)}
         </nav>

@@ -19,7 +19,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const preview = renderHtml(org, `Hej Maria\n\nTak for en god snak i dag. Hermed et par linjer, så du kan se, hvordan vores mails ser ud for kunderne.`, me, "", { settings, banner: settings.default_banner_id === "none" ? null : defaultBanner })
 
   return (
-    <main className="admin-shell">
+    <main className="admin-shell pg">
       <div className="admin-workspace admin-workspace-wide">
         <div className="admin-workspace-heading">
           <div><h1>Indstillinger · {org.name}</h1><p>Virksomhedsoplysninger, farver og logo bruges i admin, mails, tilbud og offentlige sider. Din personlige signatur (navn, titel, telefon) sætter du under Mail → “Min mailsignatur”.</p></div>
@@ -32,10 +32,14 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         {sp.fejl && <p className="admin-notice is-error" role="alert">{sp.fejl}</p>}
         {!stored && <p className="admin-notice">Standardindstillingerne bruges, indtil du gemmer første gang.</p>}
 
+        <nav className="pg-jump" aria-label="Gå til">
+          {[["virksomhed", "Virksomhed"], ["farver", "Logo og farver"], ["faktura", "Fakturering"], ["tilbud", "Tilbudstekster"], ["signatur", "Mailsignatur"], ["bannere", "Bannere"], ["betaling", "Online betaling"], ["test", "Testmail"]].map(([id, l]) => <a key={id} href={`#${id}`}>{l}</a>)}
+        </nav>
+
         <div className="admin-quote-layout">
           <div className="grid gap-4">
             <form action={saveOrganization} className="admin-form">
-              <h2>Virksomhed</h2>
+              <h2 id="virksomhed">Virksomhed</h2>
               <div className="admin-form-grid">
                 <label>Navn *<input name="name" required defaultValue={org.name} /></label>
                 <label>Juridisk navn<input name="legal_name" defaultValue={org.legal_name ?? ""} placeholder="Fx Success Cleaning ApS" /></label>
@@ -45,7 +49,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                 <label>Kontor-email (modtager notifikationer)<input name="office_email" type="email" defaultValue={org.office_email ?? ""} /></label>
                 <label>Hjemmeside<input name="website" defaultValue={org.website ?? ""} placeholder="firma.dk" /></label>
               </div>
-              <h2>Branding</h2>
+              <h2 id="farver">Logo og farver</h2>
               <div className="admin-form-grid">
                 <label>Primærfarve<input name="color_primary" type="color" defaultValue={org.color_primary} /></label>
                 <label>Accentfarve<input name="color_accent" type="color" defaultValue={org.color_accent} /></label>
@@ -70,7 +74,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                 <label>Præfiks for fakturanr. (valgfri)<input name="invoice_prefix" defaultValue={org.invoice_prefix ?? ""} placeholder="Fx SC-" /></label>
                 <label className="span-2">Tekst nederst på fakturaen<input name="invoice_footer" defaultValue={org.invoice_footer ?? ""} placeholder="Tak for samarbejdet." /></label>
               </div>
-              <h2>Standardtekster i tilbud</h2>
+              <h2 id="tilbud">Standardtekster i tilbud</h2>
               <div className="admin-form-grid">
                 <label className="span-2">Indledning<textarea name="quote_default_intro" rows={3} defaultValue={org.quote_default_intro ?? defaultIntro} /></label>
                 <label className="span-2">Betingelser (én pr. linje)<textarea name="quote_default_terms" rows={6} defaultValue={org.quote_default_terms ?? defaultTerms} /></label>
@@ -79,7 +83,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             </form>
 
             <form action={saveMailSettings} className="admin-form">
-              <h2>Signatur</h2>
+              <h2 id="signatur">Signatur</h2>
               <div className="admin-form-grid">
                 <label className="admin-check-row span-2"><input type="checkbox" name="show_logo" defaultChecked={settings.show_logo} /> Vis logo i signaturen</label>
                 <label className="span-2">Slogan under navnet<input name="tagline" defaultValue={settings.tagline ?? ""} /></label>
@@ -115,7 +119,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               </div>
             </form>
 
-            <details className="admin-form" open={banners.length === 0}>
+            <details className="admin-form" id="bannere" open={banners.length === 0}>
               <summary><ImagePlus className="size-4" aria-hidden="true" /> Tilføj banner</summary>
               <form action={addBanner} className="admin-form-grid">
                 <label className="span-2">Navn *<input name="name" required placeholder="Fx Julekampagne 2026" /></label>
@@ -162,7 +166,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             </form>
 
             <form action={sendTestMail} className="admin-form">
-              <h2>Test</h2>
+              <h2 id="test">Test</h2>
               <div className="admin-form-grid">
                 <label>Banner i testmailen
                   <select name="banner_id" defaultValue={settings.default_banner_id ?? "none"}>
@@ -176,7 +180,6 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           </div>
 
           <aside className="admin-quote-preview" aria-label="Forhåndsvisning af mail">
-            <p className="admin-eyebrow">Forhåndsvisning (gemte indstillinger)</p>
             <iframe title="Forhåndsvisning af mail" srcDoc={preview} className="adm-mail-preview" sandbox="" />
           </aside>
         </div>

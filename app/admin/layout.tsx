@@ -5,6 +5,7 @@ import { requireRolePage } from "@/lib/auth-guard"
 import { brandStyle } from "@/lib/brand"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { vapidPublicKey } from "@/lib/backend/push"
+import TableLabels from "@/components/table-labels"
 import "./admin-theme.css"
 import "./crm.css"
 import "./nav.css"
@@ -33,6 +34,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         badges={{ "/admin/beskeder": unreadChats, "/admin/fravaer": absences ?? 0, "/admin/besoeg": visits ?? 0 }}
       />
       <div className="adm-content">{children}</div>
+      <TableLabels />
       {ai.admin_on && <Jarvis area="admin" storeKey={`${org.id}:${ctx.user.id}`} />}
     </div>
   )

@@ -36,10 +36,9 @@ export default async function MailThread({ params, searchParams }: { params: Pro
   const firstName = String(request.name ?? "").split(" ")[0]
 
   return (
-    <main className="admin-shell">
+    <main className="admin-shell pg">
       <div className="admin-workspace">
         <Link href="/admin/mail" className="admin-back"><ArrowLeft className="size-4" /> Tilbage til indbakken</Link>
-        <p className="admin-eyebrow">{org.name} / Mail</p>
         <div className="admin-workspace-heading">
           <div>
             <h1>{request.name}</h1>

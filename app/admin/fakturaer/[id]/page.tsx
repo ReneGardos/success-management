@@ -134,7 +134,6 @@ export default async function InvoiceEditor({ params, searchParams }: { params: 
           </section>
         )}
         <aside className="admin-quote-preview" aria-label="Forhåndsvisning">
-          <p className="admin-eyebrow">Forhåndsvisning</p>
           <InvoiceDocument invoice={inv} org={org} />
         </aside>
       </div>

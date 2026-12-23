@@ -78,8 +78,8 @@ export default async function AbsencePage() {
   ) : <p className="crm-empty">{empty}</p>
 
   return (
-    <main className="admin-shell crm">
-      <header className="crm-head"><div><p className="crm-kicker">{org.name}</p><h1>Fravær</h1><p className="crm-head-sub">Ferie, fridage og sygdom fra medarbejderkontoret. Sygemeldinger godkendes automatisk.</p></div></header>
+    <main className="admin-shell crm pg">
+      <header className="crm-head"><div><h1>Fravær</h1><p className="crm-head-sub">Ferie, fridage og sygdom fra medarbejderkontoret. Sygemeldinger godkendes automatisk.</p></div></header>
       <section className="crm-kpis">
         <div className="crm-kpi"><div className="crm-kpi-top"><span>Venter på svar</span></div><div className="crm-kpi-row"><strong className={pending.length ? "is-warn" : ""}>{pending.length}</strong></div></div>
         <div className="crm-kpi"><div className="crm-kpi-top"><span>Væk i dag</span></div><div className="crm-kpi-row"><strong>{current.length}</strong></div></div>

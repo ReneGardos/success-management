@@ -72,7 +72,7 @@ export default async function KeyFigures({ searchParams }: { searchParams: Promi
   )
 
   return (
-    <main className="admin-shell crm">
+    <main className="admin-shell crm pg">
       <header className="crm-head">
         <div><h1>Nøgletal</h1><p className="crm-head-sub">Fremmøde, tid, opgaver og kundernes bedømmelse, målt på jeres check-ins og rapporter.</p></div>
         <div className="crm-inline">

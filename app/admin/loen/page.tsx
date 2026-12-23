@@ -35,9 +35,9 @@ export default async function PayrollPage({ searchParams }: { searchParams: Prom
   const q = (f: string, t: string) => `/admin/loen?fra=${f}&til=${t}`
   const self = q(from, to)
   return (
-    <main className="admin-shell crm">
+    <main className="admin-shell crm pg">
       <header className="crm-head">
-        <div><p className="crm-kicker">{org.name}</p><h1>Løn · <span style={{ textTransform: "capitalize" }}>{label}</span></h1><p className="crm-head-sub">Godkendte timer, tillæg, overtid og kørsel – klar til lønsystemet.</p></div>
+        <div><h1>Løn · <span style={{ textTransform: "capitalize" }}>{label}</span></h1><p className="crm-head-sub">Godkendte timer, tillæg, overtid og kørsel – klar til lønsystemet.</p></div>
         <div className="crm-inline">
           <Link href={q(addMonths(from, -1), from)} className="crm-btn" aria-label="Forrige måned"><ChevronLeft className="size-4" /></Link>
           <Link href="/admin/loen" className="crm-btn">Denne måned</Link>

@@ -33,9 +33,9 @@ export default async function QualityPage({ searchParams }: { searchParams: Prom
   const months = Array.from({ length: 6 }, (_, i) => { const d = new Date(); d.setUTCDate(15); d.setUTCMonth(d.getUTCMonth() - 5 + i); return d.toISOString().slice(0, 7) })
   const trend = months.map((m) => { const l = done.filter((i) => String(i.completed_at ?? i.created_at).slice(0, 7) === m); return l.length ? Math.round(avgOf(l.map((x) => Number(x.score)))) : 0 })
   return (
-    <main className="admin-shell crm">
+    <main className="admin-shell crm pg">
       <header className="crm-head">
-        <div><p className="crm-kicker">{org.name}</p><h1>Kvalitetskontrol</h1><p className="crm-head-sub">Stikprøver ude hos kunderne med score pr. område. Resultatet kan deles med kunden og medarbejderen.</p></div>
+        <div><h1>Kvalitetskontrol</h1><p className="crm-head-sub">Stikprøver ude hos kunderne med score pr. område. Resultatet kan deles med kunden og medarbejderen.</p></div>
         <form action={startInspection} className="crm-inline">
           <select name="location_id" required defaultValue="" className="crm-select"><option value="" disabled>Vælg sted…</option>{(locations ?? []).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select>
           <button className="crm-btn crm-btn-primary" type="submit"><Plus className="size-4" /> Ny kontrol</button>

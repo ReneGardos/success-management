@@ -32,9 +32,9 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
   const conv = won + lost ? Math.round((won / (won + lost)) * 100) : 0
 
   return (
-    <main className="admin-shell crm crm-wide">
+    <main className="admin-shell crm crm-wide pg">
       <header className="crm-head">
-        <div><p className="crm-kicker">{org.name}</p><h1>Salgspipeline</h1><p className="crm-head-sub">{open.length} åbne leads · {kr(openValue).replace(",00 kr.", " kr.")} i pipeline · {conv}% vundet</p></div>
+        <div><h1>Salgspipeline</h1><p className="crm-head-sub">{open.length} åbne leads · {kr(openValue).replace(",00 kr.", " kr.")} i pipeline · {conv}% vundet</p></div>
         <div className="crm-head-actions">
           <form action="/admin/leads" className="crm-inline"><input name="q" defaultValue={sp.q ?? ""} placeholder="Filtrér…" aria-label="Filtrér leads" /></form>
           <Link href="?ny=1" className="crm-btn crm-btn-primary"><Plus className="size-4" /> Nyt lead</Link>

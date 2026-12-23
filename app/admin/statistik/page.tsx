@@ -1,5 +1,4 @@
 import Link from "next/link"
-import { ArrowLeft } from "lucide-react"
 import { requireRolePage } from "@/lib/auth-guard"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { loadTraffic, topSourcesOf, type TrafficRow } from "@/lib/backend/traffic"
@@ -38,11 +37,8 @@ export default async function StatisticsPage({ searchParams }: { searchParams: P
   const maxDay = Math.max(1, ...perDay.values())
 
   return (
-    <main className="admin-shell">
+    <main className="admin-shell pg">
       <div className="admin-workspace">
-        <Link href="/admin" className="admin-back"><ArrowLeft className="size-4" /> Tilbage til overblik</Link>
-        <p className="admin-eyebrow">{org.name} / Statistik</p>
-        {(sites?.length ?? 0) > 1 && <nav className="admin-tabs" aria-label="Hjemmeside"><Link href={`?dage=${days}`} aria-current={!siteId ? "page" : undefined}>Alle hjemmesider</Link>{sites!.map((s) => <Link key={s.id} href={`?dage=${days}&side=${s.id}`} aria-current={siteId === s.id ? "page" : undefined}>{s.name}</Link>)}</nav>}
         <div className="admin-workspace-heading">
           <div><h1>Besøgende</h1><p>Uden cookies. Én besøgende tælles én gang pr. dag.</p></div>
           <nav className="admin-tabs" aria-label="Periode">
@@ -51,6 +47,7 @@ export default async function StatisticsPage({ searchParams }: { searchParams: P
             ))}
           </nav>
         </div>
+        {(sites?.length ?? 0) > 1 && <nav className="admin-tabs" aria-label="Hjemmeside"><Link href={`?dage=${days}`} aria-current={!siteId ? "page" : undefined}>Alle hjemmesider</Link>{sites!.map((s) => <Link key={s.id} href={`?dage=${days}&side=${s.id}`} aria-current={siteId === s.id ? "page" : undefined}>{s.name}</Link>)}</nav>}
 
         {t.failed ? (
           <div className="admin-empty-state" role="alert"><strong>!</strong><span>Statistikken kunne ikke hentes</span><p>Genindlæs siden om lidt.</p></div>

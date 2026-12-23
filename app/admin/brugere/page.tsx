@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { ArrowLeft, KeyRound, UserPlus } from "lucide-react"
+import { KeyRound, UserPlus } from "lucide-react"
 import { requireRolePage } from "@/lib/auth-guard"
 import { listPeople } from "@/lib/backend/staff"
 import { createUser, inviteUser, removeMember, setRole } from "./actions"
@@ -16,10 +16,8 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
   const shown = vis === "alle" ? people : people.filter((p) => p.role === vis)
 
   return (
-    <main className="admin-shell">
+    <main className="admin-shell pg">
       <div className="admin-workspace">
-        <Link href="/admin" className="admin-back"><ArrowLeft className="size-4" /> Tilbage til overblik</Link>
-        <p className="admin-eyebrow">{org.name} / Brugere</p>
         <div className="admin-workspace-heading">
           <div><h1>Brugere</h1><p>Opret eller invitér medarbejdere, kunder og administratorer i {org.name}. Har personen allerede et login (fx i en anden virksomhed), bruges det samme login.</p></div>
           <Link href="?ny=1#opret" className="admin-primary"><UserPlus className="size-4" aria-hidden="true" /> Opret bruger</Link>

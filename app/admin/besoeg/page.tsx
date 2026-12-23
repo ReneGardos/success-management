@@ -19,8 +19,8 @@ export default async function VisitRequests() {
   const name = (r: Row) => { const c = r.customer as unknown as { name: string; company: string | null } | null; return c?.company || c?.name || "Kunde" }
   const job = (r: Row) => r.job as unknown as { id: string; title: string | null; scheduled_start: string | null; status: string; location: { name: string } | null } | null
   return (
-    <main className="admin-shell crm">
-      <header className="crm-head"><div><p className="crm-kicker">{org.name}</p><h1>Kundeønsker</h1><p className="crm-head-sub">Kunder, der vil flytte eller springe et besøg over. Godkend, så opdateres vagtplanen, og kunde og medarbejder får besked.</p></div></header>
+    <main className="admin-shell crm pg">
+      <header className="crm-head"><div><h1>Kundeønsker</h1><p className="crm-head-sub">Kunder, der vil flytte eller springe et besøg over. Godkend, så opdateres vagtplanen, og kunde og medarbejder får besked.</p></div></header>
       <section className="crm-kpis">
         <div className="crm-kpi"><div className="crm-kpi-top"><span>Venter</span></div><div className="crm-kpi-row"><strong className={pending.length ? "is-warn" : ""}>{pending.length}</strong></div></div>
         <div className="crm-kpi"><div className="crm-kpi-top"><span>Flyt</span></div><div className="crm-kpi-row"><strong>{pending.filter((r) => r.kind === "move").length}</strong></div></div>

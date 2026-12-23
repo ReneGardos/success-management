@@ -40,8 +40,8 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   const total = groups.reduce((s, g) => s + g.hits.length, 0)
 
   return (
-    <main className="admin-shell crm">
-      <header className="crm-head"><div><p className="crm-kicker">{org.name}</p><h1>Søg</h1><p className="crm-head-sub">{q.length >= 2 ? `${total} resultater for “${q}”` : "Skriv mindst to tegn i søgefeltet øverst."}</p></div></header>
+    <main className="admin-shell crm pg">
+      <header className="crm-head"><div><h1>Søg</h1><p className="crm-head-sub">{q.length >= 2 ? `${total} resultater for “${q}”` : "Skriv mindst to tegn i søgefeltet øverst."}</p></div></header>
       <form className="crm-search-big" role="search"><input name="q" defaultValue={raw} autoFocus placeholder="Kunde, email, tilbudsnr., fakturanr., adresse…" aria-label="Søg" /></form>
       <div className="crm-pairs">
         {groups.filter((g) => g.hits.length).map(({ label, icon: Icon, hits }) => (

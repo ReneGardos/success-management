@@ -22,8 +22,8 @@ export default async function CoursesAdmin({ searchParams }: { searchParams: Pro
   const edit = (courses ?? []).find((c) => c.id === sp.ret)
   const required = (courses ?? []).filter((c) => c.required)
   return (
-    <main className="admin-shell crm">
-      <header className="crm-head"><div><p className="crm-kicker">{org.name}</p><h1><GraduationCap className="size-6 inline" /> Kurser og oplæring</h1><p className="crm-head-sub">Korte kurser medarbejderne gennemfører i appen. Se hvem der mangler.</p></div><Link href="/admin/kurser?ret=ny#form" className="crm-btn crm-btn-primary"><Plus className="size-4" /> Nyt kursus</Link></header>
+    <main className="admin-shell crm pg">
+      <header className="crm-head"><div><h1><GraduationCap className="size-6 inline" /> Kurser og oplæring</h1><p className="crm-head-sub">Korte kurser medarbejderne gennemfører i appen. Se hvem der mangler.</p></div><Link href="/admin/kurser?ret=ny#form" className="crm-btn crm-btn-primary"><Plus className="size-4" /> Nyt kursus</Link></header>
       {sp.gemt && <p className="admin-notice is-ok">Gemt.</p>}
       {sp.fejl && <p className="admin-notice is-error">{sp.fejl}</p>}
       <article className="crm-card crm-card-flush">

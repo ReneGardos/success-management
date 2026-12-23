@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { ArrowLeft, Mail, PenLine } from "lucide-react"
+import { Mail, PenLine } from "lucide-react"
 import { requireRolePage } from "@/lib/auth-guard"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { inboundConfigured, mailConfigured, officeEmailFor, senderFor, signatureHtml } from "@/lib/backend/mail"
@@ -43,10 +43,8 @@ export default async function MailInbox({ searchParams }: { searchParams: Promis
   const unlinked = (messages ?? []).filter((m) => m.direction === "inbound" && !m.contact_request_id).slice(0, 20)
 
   return (
-    <main className="admin-shell">
+    <main className="admin-shell pg">
       <div className="admin-workspace">
-        <Link href="/admin" className="admin-back"><ArrowLeft className="size-4" /> Tilbage til overblik</Link>
-        <p className="admin-eyebrow">{org.name} / Mail</p>
         <div className="admin-workspace-heading">
           <div><h1>Indbakke</h1><p>Henvendelser fra hjemmesiden, dine svar og kundernes svar samlet ét sted. Mails sendes som {org.mail_from_name || org.name}.</p></div>
           <Link href="?ny=1#ny-mail" className="admin-primary"><PenLine className="size-4" /> Ny mail</Link>

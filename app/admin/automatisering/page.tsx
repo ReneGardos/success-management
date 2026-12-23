@@ -32,9 +32,9 @@ export default async function AutomationPage({ searchParams }: { searchParams: P
   const day = (n: number) => <select name="invoice_day" defaultValue={n}>{Array.from({ length: 28 }, (_, i) => <option key={i + 1} value={i + 1}>{i + 1}.</option>)}</select>
   const keepSelect = (name: string, value: number | null) => <select name={name} defaultValue={value ?? ""}><option value="">Slet ikke</option>{[...new Set([3, 6, 12, 24, 36, 60, ...(value ? [value] : [])])].sort((a, b) => a - b).map((m) => <option key={m} value={m}>Slet efter {m} måneder</option>)}</select>
   return (
-    <main className="admin-shell crm">
+    <main className="admin-shell crm pg">
       <header className="crm-head">
-        <div><p className="crm-kicker">{org.name}</p><h1>Automatisering</h1><p className="crm-head-sub">Lad systemet klare det faste: fakturering, rykkere, opfølgning og påmindelser. Kører hver morgen kl. ca. 6–7.</p></div>
+        <div><h1>Automatisering</h1><p className="crm-head-sub">Lad systemet klare det faste: fakturering, rykkere, opfølgning og påmindelser. Kører hver morgen kl. ca. 6–7.</p></div>
         <div className="crm-inline">
           <form action={runNow}><button className="crm-btn crm-btn-primary" type="submit"><Play className="size-4" /> Kør nu</button></form>
           <form action={runNow}><input type="hidden" name="digest" value="1" /><button className="crm-btn" type="submit"><Mail className="size-4" /> Send ugens tal nu</button></form>
