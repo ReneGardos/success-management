@@ -15,6 +15,7 @@ const statuses = ["scheduled", "in_progress", "completed", "cancelled"]
 /** Only allow returning to the shift plan itself (no open redirects). */
 function safeBack(formData: FormData) {
   const back = text(formData, "back")
+  if (back === "/admin") return back
   return back.startsWith("/admin/vagtplan") && !back.includes("//") ? back : "/admin/vagtplan"
 }
 

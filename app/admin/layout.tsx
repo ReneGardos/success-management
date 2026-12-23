@@ -7,6 +7,7 @@ import { createAdminClient } from "@/lib/supabase/admin"
 import { vapidPublicKey } from "@/lib/backend/push"
 import "./admin-theme.css"
 import "./crm.css"
+import "./nav.css"
 
 export const metadata = { title: { default: "Administration", template: "%s · Success Management" }, robots: { index: false, follow: false } }
 
@@ -27,6 +28,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         memberships={ctx.memberships.map((m) => ({ orgId: m.orgId, name: m.name, role: m.role }))}
         isSuperadmin={ctx.isSuperadmin}
         pushKey={vapidPublicKey()}
+        jarvis={ai.admin_on}
         badges={{ "/admin/beskeder": unreadChats, "/admin/fravaer": absences ?? 0, "/admin/besoeg": visits ?? 0 }}
       />
       <div className="adm-content">{children}</div>
