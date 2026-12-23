@@ -73,7 +73,9 @@ test("text → official address with position and municipality", async () => {
 })
 test("the address service is down or unknown id: says so, does not throw", async () => {
   globalThis.fetch = (async () => { throw new Error("offline") }) as typeof fetch
-  assert.match((await searchOfficial("Danmarksgade 31, 7430 Ikast")).problem ?? "", /manuelt/)
+  assert.match((await searchOfficial("Danmarksgade 31, 7430 Ikast")).problem ?? "", /uden opslag/)
+  globalThis.fetch = (async () => json({}, 403)) as typeof fetch
+  assert.match((await searchOfficial("Danmarksgade 31, 7430 Ikast")).problem ?? "", /ADRESSEVAELGER_TOKEN/)
   assert.equal(await officialAddress(IKAST), null)
   globalThis.fetch = (async () => json({}, 404)) as typeof fetch
   assert.equal(await officialAddress(IKAST), null); assert.equal(await officialAddress("../x"), null)

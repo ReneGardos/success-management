@@ -73,3 +73,14 @@ export async function draftFromVisits(org: Org, userId: string, customerId: stri
   if (sum) return undo("Beløbet blev ikke gemt. Prøv igen.")
   return { ok: true, id: String(inv.id), visits: mine.length }
 }
+
+/** Visits on an invoice, and the totals of the credit notes that have been sent for it. */
+export async function creditState(orgId: string, invoiceId: string) {
+  const db = createAdminClient()
+  const [{ data: inv }, { count }, { data: notes }] = await Promise.all([
+    db.from("invoices").select("status, credit_of, total").eq("org_id", orgId).eq("id", invoiceId).maybeSingle(),
+    db.from("jobs").select("id", { count: "exact", head: true }).eq("org_id", orgId).eq("invoice_id", invoiceId),
+    db.from("invoices").select("id, total, status").eq("org_id", orgId).eq("credit_of", invoiceId),
+  ])
+  return { inv, visits: count ?? 0, noteId: notes?.[0]?.id as string | undefined, notes: (notes ?? []).filter((n) => n.status !== "draft").map((n) => Number(n.total)) }
+}

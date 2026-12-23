@@ -275,3 +275,4 @@
 .pg .crm-table th, .pg .crm-table .num { white-space: nowrap; overflow-wrap: normal; }
 .admin-frame .pg .admin-location > summary { justify-content: flex-start; }
 .admin-frame .pg .admin-location > summary > div:first-child { flex: 1 1 240px; min-width: 0; }
+.admin-frame .pg .al-byhand { margin-top: 10px; }

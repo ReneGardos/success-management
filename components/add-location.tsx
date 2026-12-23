@@ -39,6 +39,7 @@ export default function AddLocation({ customers, checklists }: { customers: Cust
   const [point, setPoint] = useState<{ lat: number; lng: number } | null>(null)
   const [state, setState] = useState<"" | "search" | "details" | "gps">("")
   const [msg, setMsg] = useState("")
+  const [byHand, setByHand] = useState(false)
   const [near, setNear] = useState<Near | null>(null)
   const [listening, setListening] = useState(false)
   const [canTalk, setCanTalk] = useState(false)
@@ -68,7 +69,7 @@ export default function AddLocation({ customers, checklists }: { customers: Cust
     running.current?.abort()
     const c = new AbortController()
     running.current = c
-    setState("search"); setMsg("")
+    setState("search"); setMsg(""); setByHand(false)
     try {
       const r = await ask<Found>({ q: text }, c.signal)
       if (c.signal.aborted) return
@@ -76,10 +77,22 @@ export default function AddLocation({ customers, checklists }: { customers: Cust
       if (!r.ok) return setMsg(r.message ?? "Opslaget fejlede. Prøv igen.")
       setFound(r); setActive(-1)
       if (open && r.exact) return choose(r.exact)
-      if (r.problem) setMsg(r.problem)
+      if (r.problem) { setMsg(r.problem); setByHand(true) }
       else if (r.townMissed) setMsg("Adressen blev ikke fundet i den by. Er det en af disse?")
-      else if (!r.hits.length && !r.streets.length) setMsg("Ingen adresse fundet. Tjek stavemåden, eller opret stedet manuelt herunder.")
+      else if (!r.hits.length && !r.streets.length) { setMsg("Ingen adresse fundet. Tjek stavemåden, eller opret stedet uden opslag."); setByHand(true) }
     } catch { if (!c.signal.aborted) { setState(""); setMsg("Forbindelsen blev afbrudt. Prøv igen.") } }
+  }
+
+  /** The register is only a help: carry what was written over to the ordinary form. The position is found when it is saved. */
+  function withoutLookup() {
+    const form = document.getElementById("uden-opslag") as HTMLDetailsElement | null
+    if (!form) return
+    form.open = true
+    const address = form.querySelector<HTMLInputElement>('input[name="address"]'), title = form.querySelector<HTMLInputElement>('input[name="name"]')
+    if (address) address.value = q.trim()
+    if (title && !title.value) title.value = q.split(",")[0].trim()
+    form.scrollIntoView({ behavior: "smooth", block: "start" })
+    title?.focus({ preventScroll: true })
   }
 
   async function choose(h: { id: string; label: string }) {
@@ -92,7 +105,7 @@ export default function AddLocation({ customers, checklists }: { customers: Cust
       const r = await ask<Details>({ id: h.id }, c.signal)
       if (c.signal.aborted) return
       setState("")
-      if (!r.ok) return setMsg(r.message ?? "Adressen kunne ikke hentes.")
+      if (!r.ok) { setByHand(true); return setMsg(r.message ?? "Adressen kunne ikke hentes.") }
       const customer = customers.find((x) => x.id === r.customerId)
       setD(r); setPoint({ lat: r.address.lat, lng: r.address.lng }); setTwice(false)
       setCustomerId(customer?.id ?? ""); setName(customer?.label ?? `${r.address.street} ${r.address.number}`)
@@ -215,6 +228,7 @@ export default function AddLocation({ customers, checklists }: { customers: Cust
         </div>
       )}
       {msg && <p className="al-msg" role="status">{msg}</p>}
+      {msg && byHand && q.trim().length > 2 && <button type="button" className="crm-btn al-byhand" onClick={withoutLookup}>Opret uden opslag</button>}
     </section>
   )
 }

@@ -7,14 +7,16 @@ import { displayStatus, invoiceNo, invoiceStatusLabels, invoiceTotals, loadInvoi
 import { loadBanners, loadMailSettings } from "@/lib/backend/mail-settings"
 import InvoiceDocument from "@/components/invoice-document"
 import BannerSelect from "@/components/banner-select"
-import { creditInvoice, deleteDraft, markPaid, markUnpaid, saveInvoice, sendInvoice, sendReminder } from "../actions"
+import { fullyCredited } from "@/lib/billing"
+import { creditState } from "@/lib/backend/billing"
+import { creditInvoice, deleteDraft, markPaid, markUnpaid, releaseVisits, saveInvoice, sendInvoice, sendReminder } from "../actions"
 
 export const dynamic = "force-dynamic"
 
 const units = ["stk", "time", "md.", "gang", "m²", "uge", "km"]
 const fmt = (iso: string | null) => (iso ? new Date(iso).toLocaleString("da-DK", { timeZone: "Europe/Copenhagen", dateStyle: "short", timeStyle: "short" }) : "")
 
-type SP = { gemt?: string; sendt?: string; fejl?: string; linjer?: string; betalt?: string; rykket?: string }
+type SP = { gemt?: string; sendt?: string; fejl?: string; linjer?: string; betalt?: string; rykket?: string; frigivet?: string }
 
 export default async function InvoiceEditor({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<SP> }) {
   const { id } = await params
@@ -26,6 +28,7 @@ export default async function InvoiceEditor({ params, searchParams }: { params: 
   const { subtotal, vat, total } = invoiceTotals(inv.lines, inv.vat_rate)
   const draft = inv.status === "draft"
   const shown = displayStatus(inv)
+  const credit = inv.status === "credited" && !inv.credit_of ? await creditState(org.id, id) : null
   const extra = draft ? Math.min(20, Number(sp.linjer ?? "0") || 0) + (inv.lines.length ? 1 : 3) : 0
   const rows = [...inv.lines, ...Array.from({ length: extra }, (_, i) => ({ description: "", quantity: 1, unit: "stk", unit_price: 0, position: inv.lines.length + i }))]
   const missingBank = !org.bank_account && !org.iban && !org.mobilepay
@@ -58,6 +61,13 @@ export default async function InvoiceEditor({ params, searchParams }: { params: 
       {sp.betalt && <p className="admin-notice is-ok" role="status">Markeret som betalt.</p>}
       {sp.rykket && <p className="admin-notice is-ok" role="status">Påmindelse sendt.</p>}
       {sp.fejl && <p className="admin-notice is-error" role="alert">{sp.fejl}</p>}
+      {sp.frigivet && <p className="admin-notice is-ok" role="status">{sp.frigivet} besøg er frigivet og ligger nu under Klar til fakturering.</p>}
+      {credit?.noteId && (
+        <div className="admin-notice pg-bar">
+          <span>Fakturaen er krediteret. <Link href={`/admin/fakturaer/${credit.noteId}`}>Se kreditnotaen</Link>{credit.visits > 0 && !fullyCredited(Number(inv.total), credit.notes) ? `. Når den er sendt på hele beløbet, kan ${credit.visits} besøg faktureres igen.` : ""}</span>
+          {credit.visits > 0 && fullyCredited(Number(inv.total), credit.notes) && <form action={releaseVisits}><input type="hidden" name="id" value={inv.id} /><button type="submit" className="crm-btn">Fakturér {credit.visits} besøg igen</button></form>}
+        </div>
+      )}
       {missingBank && draft && <p className="admin-notice">Tilføj bankoplysninger under <Link href="/admin/indstillinger#faktura">Indstillinger → Fakturering</Link>, så kunden kan se, hvor der skal betales.</p>}
 
       {inv.status === "sent" && !inv.credit_of && (

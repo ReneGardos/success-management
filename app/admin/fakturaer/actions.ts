@@ -9,7 +9,8 @@ import { button, senderFor, sendAdminEmail } from "@/lib/backend/mail"
 import { kr, loadQuote } from "@/lib/backend/quotes"
 import { addDaysIso, invoiceNo, invoiceTotals, loadInvoice, paymentLines, type InvoiceLine } from "@/lib/backend/invoices"
 import { appUrl, type Org } from "@/lib/org"
-import { draftFromVisits } from "@/lib/backend/billing"
+import { creditLines, fullyCredited } from "@/lib/billing"
+import { creditState, draftFromVisits } from "@/lib/backend/billing"
 import { mailInvoice } from "@/lib/backend/invoice-mail"
 
 const text = (formData: FormData, key: string) => String(formData.get(key) ?? "").trim()
@@ -210,15 +211,22 @@ export async function markUnpaid(formData: FormData) {
 export async function creditInvoice(formData: FormData) {
   const { org, user } = await requireRoleAction(["admin"])
   const src = await loadInvoice(org.id, text(formData, "id"))
-  if (!src || src.status === "draft" || src.credit_of) fail("/admin/fakturaer", "Kun sendte fakturaer kan krediteres.")
+  if (!src || !["sent", "paid"].includes(src.status) || src.credit_of) fail(src ? editor(src.id) : "/admin/fakturaer", "Kun sendte og betalte fakturaer kan krediteres, og kun én gang.")
   const s = src!
   const id = await insertDraft(
     org,
     user.id,
     { credit_of: s.id, customer_id: s.customer_id, quote_id: s.quote_id, title: "Kreditnota", reference: `Kreditering af faktura nr. ${invoiceNo(org, s)}`, recipient_company: s.recipient_company, recipient_name: s.recipient_name, recipient_email: s.recipient_email, recipient_address: s.recipient_address, recipient_cvr: s.recipient_cvr, recipient_ean: s.recipient_ean, vat_rate: s.vat_rate, due_date: null },
-    s.lines.map((l) => ({ ...l, unit_price: -Math.abs(l.unit_price) })),
+    creditLines(s.lines),
   )
-  await createAdminClient().from("invoices").update({ status: "credited" }).eq("org_id", org.id).eq("id", s.id)
+  // Two quick presses must never give two credit notes: only the one that changes the status keeps its draft.
+  const db = createAdminClient()
+  const { data: claimed } = await db.from("invoices").update({ status: "credited" }).eq("org_id", org.id).eq("id", s.id).in("status", ["sent", "paid"]).select("id")
+  if (!claimed?.length) {
+    await db.from("invoices").delete().eq("org_id", org.id).eq("id", id).eq("status", "draft")
+    fail(editor(s.id), "Fakturaen er allerede krediteret.")
+  }
+  revalidatePath("/admin", "layout")
   redirect(editor(id))
 }
 
@@ -226,9 +234,31 @@ export async function deleteDraft(formData: FormData) {
   const { org } = await requireRoleAction(["admin"])
   const id = text(formData, "id")
   const db = createAdminClient()
-  const { data } = await db.from("invoices").select("status, invoice_number").eq("org_id", org.id).eq("id", id).maybeSingle()
+  const { data } = await db.from("invoices").select("status, invoice_number, credit_of").eq("org_id", org.id).eq("id", id).maybeSingle()
   if (!data || data.status !== "draft" || data.invoice_number) fail(editor(id), "Kun kladder uden nummer kan slettes.")
-  await db.from("invoices").delete().eq("org_id", org.id).eq("id", id)
-  revalidatePath("/admin/fakturaer")
+  const { data: gone } = await db.from("invoices").delete().eq("org_id", org.id).eq("id", id).eq("status", "draft").is("invoice_number", null).select("id")
+  if (!gone?.length) fail(editor(id), "Kladden blev ikke slettet. Prøv igen.")
+  // The credit note was never sent, so the invoice is owed (or paid) again.
+  if (data!.credit_of) {
+    const { count } = await db.from("invoices").select("id", { count: "exact", head: true }).eq("org_id", org.id).eq("credit_of", data!.credit_of)
+    if (count === 0) {
+      const { data: src } = await db.from("invoices").select("paid_at").eq("org_id", org.id).eq("id", data!.credit_of).maybeSingle()
+      await db.from("invoices").update({ status: src?.paid_at ? "paid" : "sent" }).eq("org_id", org.id).eq("id", data!.credit_of).eq("status", "credited")
+    }
+  }
+  revalidatePath("/admin", "layout")
   redirect("/admin/fakturaer?slettet=1")
+}
+
+/** Visits on an invoice that has been credited in full can be put on a new one. The office decides: a credit note can also be a gift. */
+export async function releaseVisits(formData: FormData) {
+  const { org } = await requireRoleAction(["admin"])
+  const id = text(formData, "id")
+  const { visits, notes, inv } = await creditState(org.id, id)
+  if (!inv || inv.status !== "credited" || inv.credit_of || !fullyCredited(Number(inv.total), notes)) fail(editor(id), "Besøgene kan først frigives, når en kreditnota på hele beløbet er sendt.")
+  if (!visits) fail(editor(id), "Der er ingen besøg på fakturaen.")
+  const { error } = await createAdminClient().from("jobs").update({ invoice_id: null }).eq("org_id", org.id).eq("invoice_id", id)
+  if (error) fail(editor(id), "Besøgene blev ikke frigivet. Prøv igen.")
+  revalidatePath("/admin", "layout")
+  redirect(`${editor(id)}?frigivet=${visits}`)
 }
