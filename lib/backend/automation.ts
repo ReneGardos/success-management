@@ -15,9 +15,9 @@ export type AutomationSettings = {
   quote_followup: boolean; followup_after_days: number
   weekly_digest: boolean; digest_weekday: number
   employee_morning: boolean; customer_visit_reminder: boolean; report_reminder: boolean
-  gps_keep_months: number | null; stats_keep_months: number | null
+  gps_keep_months: number | null; stats_keep_months: number | null; mail_keep_months: number | null
 }
-export const defaultAutomation: AutomationSettings = { auto_invoice: false, invoice_day: 1, invoice_send: false, auto_reminders: false, reminder_after_days: 3, reminder_repeat_days: 10, reminder_max: 2, quote_followup: false, followup_after_days: 4, weekly_digest: true, digest_weekday: 1, employee_morning: true, customer_visit_reminder: true, report_reminder: true, gps_keep_months: null, stats_keep_months: null }
+export const defaultAutomation: AutomationSettings = { auto_invoice: false, invoice_day: 1, invoice_send: false, auto_reminders: false, reminder_after_days: 3, reminder_repeat_days: 10, reminder_max: 2, quote_followup: false, followup_after_days: 4, weekly_digest: true, digest_weekday: 1, employee_morning: true, customer_visit_reminder: true, report_reminder: true, gps_keep_months: null, stats_keep_months: null, mail_keep_months: null }
 
 export async function loadAutomation(orgId: string): Promise<AutomationSettings> {
   const { data } = await createAdminClient().from("org_automation").select("*").eq("org_id", orgId).maybeSingle()
