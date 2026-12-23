@@ -44,7 +44,8 @@ export async function linkLocation(formData: FormData) {
   const { org } = await requireRoleAction(["admin"])
   const id = text(formData, "id", 64)
   const locationId = text(formData, "location_id", 64)
-  if (locationId) await createAdminClient().from("locations").update({ customer_id: id }).eq("org_id", org.id).eq("id", locationId)
+  const { data: customer } = await createAdminClient().from("customers").select("id").eq("org_id", org.id).eq("id", id).maybeSingle()
+  if (locationId && customer) await createAdminClient().from("locations").update({ customer_id: id }).eq("org_id", org.id).eq("id", locationId)
   revalidatePath(`/admin/kunder/${id}`)
   redirect(`/admin/kunder/${id}`)
 }
