@@ -34,7 +34,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
       { label: "Henvendelser", icon: MessageSquare, hits: (requests.data ?? []).map((r) => ({ href: `/admin/mail/${r.id}`, title: r.name, sub: `${r.email} · ${new Date(r.created_at).toLocaleDateString("da-DK")}` })) },
       { label: "Tilbud", icon: FileSignature, hits: (quotes.data ?? []).map((t) => ({ href: `/admin/tilbud/${t.id}`, title: `#${t.quote_number} · ${t.recipient_company || t.recipient_name || "Uden kunde"}`, sub: `${t.title ?? ""} · ${kr(Number(t.total ?? 0))}` })) },
       { label: "Fakturaer", icon: Receipt, hits: (invoices.data ?? []).map((i) => ({ href: `/admin/fakturaer/${i.id}`, title: `${invoiceNo(org, i)} · ${i.recipient_company || i.recipient_name || "Uden kunde"}`, sub: kr(Number(i.total)) })) },
-      { label: "Steder", icon: MapPin, hits: (locations.data ?? []).map((l) => ({ href: `/admin/steder`, title: l.name, sub: l.address })) },
+      { label: "Steder", icon: MapPin, hits: (locations.data ?? []).map((l) => ({ href: `/admin/steder/${l.id}`, title: l.name, sub: l.address })) },
     )
   }
   const total = groups.reduce((s, g) => s + g.hits.length, 0)

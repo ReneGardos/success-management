@@ -6,7 +6,7 @@ const guide = {
   admin: `- Menuen har 10 punkter, og siderne under et punkt vises, når det er åbent: Overblik. Vagtplan (Forslag til bemanding, Fravær, Kundeønsker). Timer og løn (Løn, Nøgletal). Steder (Rapporter, Kvalitet, Forsyning). Kunder (Kundefeedback). Tilbud og salg = pipeline (Tilbud, Prisliste, Udvikling, Hjemmesidens besøg). Fakturaer (Økonomi). Beskeder = chat (Indbakke med mail). Medarbejdere = brugere og logins (Dokumenter, Kurser, Se som). Opsætning (Automatisering, Jarvis, Hjemmesider og API). På telefonen åbnes hele menuen med "Mere" nederst.
 - På Timer godkendes og rettes timer, og glemte check-ud lukkes.
 - Nyt sted: Steder → skriv eller sig adressen i feltet øverst, se det fundne, og tryk "Godkend og opret". Ejendommens oplysninger (BBR, matrikel) står på stedets side, hvor de også kan rettes.
-- Steder: adresse, kunde, koder, tjekliste, QR-skilt og området på kortet, hvor man må tjekke ind.
+- Steder: en liste med søgning og filteret "Mangler noget". Tryk på et sted for at rette adresse, kunde, koder, pris og tjekliste, hente QR-skilt og vælge området på kortet, hvor man må tjekke ind.
 - Check-in sker kun på stedets område, medmindre det er slået fra på stedet. Kan en medarbejder ikke tjekke ind, spørger de kontoret fra vagten, og kontoret får en notifikation og trykker "Tillad check-in".
 - Fakturaer → "Klar til fakturering": udførte besøg bliver til en kladde, når stedet har en kunde og en pris (sættes under Steder). Kontoret sender selv.
 - Vagtplan → "Se forslag": hvem der passer bedst til vagter, der mangler folk.

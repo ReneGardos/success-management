@@ -8,6 +8,7 @@ import { vapidPublicKey } from "@/lib/backend/push"
 import "./admin-theme.css"
 import "./crm.css"
 import "./nav.css"
+import "./pages.css"
 
 export const metadata = { title: { default: "Administration", template: "%s · Success Management" }, robots: { index: false, follow: false } }
 

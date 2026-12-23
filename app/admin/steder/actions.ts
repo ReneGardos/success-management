@@ -20,7 +20,8 @@ export async function saveLocation(formData: FormData) {
   const id = text(formData, "id")
   const name = text(formData, "name")
   const address = text(formData, "address")
-  if (!name || !address) redirect(`${back}?fejl=${encodeURIComponent("Udfyld navn og adresse.")}`)
+  const own = isId(id) ? `${back}/${id}` : back
+  if (!name || !address) redirect(`${own}?fejl=${encodeURIComponent("Udfyld navn og adresse.")}`)
 
   const db = createAdminClient()
   const { data: existing } = id ? await db.from("locations").select("address, lat, lng, position_source, boundary_source").eq("org_id", org.id).eq("id", id).maybeSingle() : { data: null }
@@ -43,7 +44,7 @@ export async function saveLocation(formData: FormData) {
   // "1.250,50" and "1250.50" both mean the same.
   const priceText = text(formData, "billing_price").replace(/\s|kr\.?/gi, "")
   const price = priceText ? Number(priceText.includes(",") ? priceText.replace(/\./g, "").replace(",", ".") : priceText) : null
-  if (price !== null && !(price >= 0 && price < 1_000_000)) redirect(`${back}?fejl=${encodeURIComponent("Skriv prisen som et tal, fx 450 eller 450,50.")}`)
+  if (price !== null && !(price >= 0 && price < 1_000_000)) redirect(`${own}?fejl=${encodeURIComponent("Skriv prisen som et tal, fx 450 eller 450,50.")}`)
   const billingFrom = text(formData, "billing_from")
 
   const row = {
@@ -72,10 +73,10 @@ export async function saveLocation(formData: FormData) {
     instructions: text(formData, "instructions").slice(0, 4000) || null,
     updated_at: new Date().toISOString(),
   }
-  const { error } = id ? await db.from("locations").update(row).eq("org_id", org.id).eq("id", id) : await db.from("locations").insert({ ...row, org_id: org.id })
-  if (error) redirect(`${back}?fejl=${encodeURIComponent(error.message)}`)
+  const { data: saved, error } = await (id ? db.from("locations").update(row).eq("org_id", org.id).eq("id", id) : db.from("locations").insert({ ...row, org_id: org.id })).select("id").maybeSingle()
+  if (error || !saved) redirect(`${own}?fejl=${encodeURIComponent(error?.message ?? "Stedet findes ikke.")}`)
   revalidatePath("/admin", "layout")
-  redirect(`${back}?gemt=${!coords ? "uden-position" : moved && !ground ? "uden-grund" : "1"}`)
+  redirect(`${back}/${saved!.id}?gemt=${!coords ? "uden-position" : moved && !ground ? "uden-grund" : "1"}`)
 }
 
 /** "Godkend og opret" on the address card. */
@@ -186,7 +187,7 @@ export async function toggleLocation(formData: FormData) {
   const id = text(formData, "id")
   const active = text(formData, "active") === "true"
   await createAdminClient().from("locations").update({ active, updated_at: new Date().toISOString() }).eq("org_id", org.id).eq("id", id)
-  revalidatePath(back)
+  revalidatePath("/admin", "layout")
 }
 
 /** New QR token for a location (old printed signs stop working). */

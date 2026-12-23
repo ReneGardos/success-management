@@ -14,6 +14,8 @@ export const metadata = { title: "Fakturaer" }
 
 type Row = { id: string; invoice_number: number | null; credit_of: string | null; status: string; title: string | null; recipient_company: string | null; recipient_name: string | null; total: number; issue_date: string; due_date: string | null; paid_at: string | null; sent_at: string | null }
 
+const money = (n: number) => kr(n).replace(",00 kr.", " kr.")
+const short = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("da-DK", { day: "numeric", month: "short", year: d.slice(0, 4) === new Date().toISOString().slice(0, 4) ? undefined : "numeric" })
 const filters = [["alle", "Alle"], ["draft", "Kladder"], ["sent", "Ubetalte"], ["overdue", "Forfaldne"], ["paid", "Betalte"]] as const
 
 export default async function InvoicesPage({ searchParams }: { searchParams: Promise<{ vis?: string; fejl?: string; slettet?: string }> }) {
@@ -42,9 +44,9 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
   const paidThisMonth = all.filter((r) => r.paid_at?.startsWith(months[5])).reduce((s, r) => s + r.total, 0)
 
   return (
-    <main className="admin-shell crm">
+    <main className="admin-shell crm pg">
       <header className="crm-head">
-        <div><p className="crm-kicker">{org.name}</p><h1>Fakturaer</h1><p className="crm-head-sub">Opret, send og følg betalinger. Fakturaer kan også laves direkte fra et accepteret tilbud.</p></div>
+        <div><p className="pg-over">Kunderne skylder</p><h1 className="pg-sum">{money(outstanding)}</h1><p className="crm-head-sub">{overdue.length > 0 ? <><Link href="?vis=overdue" className="is-warn">{money(overdueSum)} er forfaldent</Link> på {overdue.length} faktura{overdue.length === 1 ? "" : "er"}</> : "Intet er forfaldent"} · {money(paidThisMonth)} betalt denne måned</p></div>
         <form action={createInvoice} className="crm-head-actions">
           {(customers?.length ?? 0) > 0 && (
             <select name="customer_id" aria-label="Kunde" defaultValue="">
@@ -60,34 +62,22 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
       {slettet && <p className="admin-notice is-ok" role="status">Kladden er slettet.</p>}
       {error && <p className="admin-notice is-error" role="alert">{error.message}</p>}
 
-      <section className="crm-kpis">
-        <div className="crm-kpi"><div className="crm-kpi-top"><span>Udestående</span></div><div className="crm-kpi-row"><strong>{kr(outstanding).replace(",00 kr.", " kr.")}</strong></div><div className="crm-kpi-foot"><small>{all.filter((r) => r.status === "sent").length} ubetalte fakturaer</small></div></div>
-        <div className="crm-kpi"><div className="crm-kpi-top"><span>Forfaldent</span></div><div className="crm-kpi-row"><strong className={overdue.length ? "is-warn" : ""}>{kr(overdueSum).replace(",00 kr.", " kr.")}</strong></div><div className="crm-kpi-foot"><small>{overdue.length} forfaldne</small></div></div>
-        <div className="crm-kpi"><div className="crm-kpi-top"><span>Betalt denne måned</span></div><div className="crm-kpi-row"><strong>{kr(paidThisMonth).replace(",00 kr.", " kr.")}</strong></div><div className="crm-kpi-foot"><small>inkl. moms</small></div></div>
-        <div className="crm-kpi"><div className="crm-kpi-top"><span>Faktureret · 6 mdr.</span></div><div className="crm-kpi-row"><strong>{kr(perMonth.reduce((a, b) => a + b, 0)).replace(",00 kr.", " kr.")}</strong></div><div className="crm-kpi-foot"><small>inkl. moms, netto efter kreditnotaer</small></div></div>
-      </section>
-
-      <article className="crm-card" style={{ marginBottom: 14 }}>
-        <header className="crm-card-head"><div><h2>Klar til fakturering</h2><p>Udførte besøg, der ikke er på en faktura endnu. Du får en kladde, som du selv tjekker og sender.</p></div></header>
+      <article className="crm-card">
+        <header className="crm-card-head"><div><h2>Klar til fakturering</h2><p>Udførte besøg, der ikke er på en faktura endnu. Du tjekker og sender selv kladden.</p></div></header>
         {billable === null ? <p className="crm-empty">Besøgene kunne ikke hentes. Genindlæs siden.</p> : billable.length ? (
           <ul className="crm-list">
             {billable.map((g) => (
               <li key={g.customerId}>
                 <span>
-                  <strong>{g.customer}</strong>{g.visits.length > 0 && ` · ${kr(g.subtotal)} ekskl. moms`}<br />
+                  <strong>{g.customer}</strong>{g.visits.length > 0 && ` · ${money(g.subtotal)} ekskl. moms`}<br />
                   <small>{g.visits.length > 0 ? `${g.visits.length} besøg: ${dateList(g.visits.map((v) => v.start))}` : "Intet klar endnu"}{g.waiting > 0 && <> · {g.waiting} venter på <Link href="/admin/timer?periode=maaned">godkendte timer</Link></>}</small>
                   {g.fixed && <><br /><small className="is-warn">Kunden har også en fast aftale. Tjek, at besøgene ikke er med i den.</small></>}
                 </span>
-                {g.visits.length > 0 && <form action={invoiceFromVisits}><input type="hidden" name="customer_id" value={g.customerId} /><button type="submit" className="crm-btn">Lav kladde</button></form>}
+                {g.visits.length > 0 && <form action={invoiceFromVisits}><input type="hidden" name="customer_id" value={g.customerId} /><button type="submit" className="crm-btn crm-btn-primary">Lav kladde</button></form>}
               </li>
             ))}
           </ul>
         ) : <p className="crm-empty">Intet at fakturere. Sæt kunde og pris på et sted under <Link href="/admin/steder">Steder</Link>, så kommer udførte besøg frem her.</p>}
-      </article>
-
-      <article className="crm-card">
-        <header className="crm-card-head"><div><h2>Faktureret pr. måned</h2><p>Inkl. moms</p></div></header>
-        <BarChart values={perMonth.map((v) => Math.round(v))} labels={months.map((m) => new Date(`${m}-15T12:00:00Z`).toLocaleDateString("da-DK", { month: "short" }))} color={org.color_primary} unit=" kr." />
       </article>
 
       <nav className="crm-tabs" aria-label="Filter">
@@ -96,15 +86,15 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
 
       <article className="crm-card crm-card-flush">
         {rows.length ? (
-          <table className="crm-table">
+          <table className="crm-table pg-inv">
             <thead><tr><th>Nr.</th><th>Kunde</th><th>Dato</th><th>Forfald</th><th className="num">Beløb</th><th>Status</th></tr></thead>
             <tbody>
               {rows.map((r) => (
                 <tr key={r.id}>
                   <td className="crm-mono"><Link href={`/admin/fakturaer/${r.id}`}>{r.credit_of ? "KN " : ""}{invoiceNo(org, r)}</Link></td>
                   <td><Link href={`/admin/fakturaer/${r.id}`}>{r.recipient_company || r.recipient_name || "Uden kunde"}</Link><small className="crm-cell-sub">{r.title}</small></td>
-                  <td>{new Date(`${r.issue_date}T12:00:00Z`).toLocaleDateString("da-DK")}</td>
-                  <td>{r.due_date ? new Date(`${r.due_date}T12:00:00Z`).toLocaleDateString("da-DK") : "–"}</td>
+                  <td>{short(r.issue_date)}</td>
+                  <td>{r.due_date ? <><span className="pg-ph">Forfald </span>{short(r.due_date)}</> : <span className="pg-wide">–</span>}</td>
                   <td className="num crm-mono">{kr(r.total)}</td>
                   <td><span className={`crm-pill inv-${r.shown}`}>{invoiceStatusLabels[r.shown] ?? r.shown}</span></td>
                 </tr>
@@ -112,6 +102,10 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
             </tbody>
           </table>
         ) : <p className="crm-empty">Ingen fakturaer her endnu.</p>}
+      </article>
+      <article className="crm-card">
+        <header className="crm-card-head"><div><h2>Faktureret pr. måned</h2><p>{money(perMonth.reduce((a, b) => a + b, 0))} på 6 måneder, inkl. moms og efter kreditnotaer</p></div></header>
+        <BarChart values={perMonth.map((v) => Math.round(v))} labels={months.map((m) => new Date(`${m}-15T12:00:00Z`).toLocaleDateString("da-DK", { month: "short" }))} color={org.color_primary} unit=" kr." />
       </article>
     </main>
   )
