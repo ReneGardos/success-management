@@ -25,10 +25,9 @@ export default async function QuoteEditor({ params, searchParams }: { params: Pr
   const rows = [...quote.lines, ...Array.from({ length: extra }, (_, i) => ({ description: "", quantity: 1, unit: quote.billing === "one_time" ? "stk" : "md.", unit_price: 0, position: quote.lines.length + i }))]
 
   return (
-    <main className="admin-shell">
+    <main className="admin-shell pg">
       <div className="admin-workspace admin-workspace-wide">
         <Link href="/admin/tilbud" className="admin-back"><ArrowLeft className="size-4" /> Alle tilbud</Link>
-        <p className="admin-eyebrow">{org.name} / Tilbud #{quote.quote_number}</p>
         <div className="admin-workspace-heading">
           <div>
             <h1>Tilbud #{quote.quote_number}</h1>
@@ -110,7 +109,6 @@ export default async function QuoteEditor({ params, searchParams }: { params: Pr
           </form>
 
           <aside className="admin-quote-preview" aria-label="Forhåndsvisning">
-            <p className="admin-eyebrow">Forhåndsvisning (gemt version)</p>
             <QuoteDocument quote={quote} org={org} />
           </aside>
         </div>

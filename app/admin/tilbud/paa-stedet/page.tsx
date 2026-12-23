@@ -18,9 +18,9 @@ export default async function OnsiteQuotePage() {
   ])
   const items = (services ?? []).map((s) => ({ ...s, unit_price: Number(s.unit_price) })) as PriceItem[]
   return (
-    <main className="admin-shell crm">
+    <main className="admin-shell crm pg">
       <Link href="/admin/tilbud" className="crm-back"><ArrowLeft className="size-4" /> Tilbud</Link>
-      <header className="crm-head"><div><p className="crm-kicker">{org.name}</p><h1>Tilbud på stedet</h1><p className="crm-head-sub">Kryds af, hvad der skal laves. Prisen regnes ud med det samme ud fra <Link href="/admin/prisliste">prislisten</Link>. Kunden kan underskrive direkte på telefonen eller iPad'en.</p></div></header>
+      <header className="crm-head"><div><h1>Tilbud på stedet</h1><p className="crm-head-sub">Kryds af, hvad der skal laves. Prisen regnes ud med det samme ud fra <Link href="/admin/prisliste">prislisten</Link>. Kunden kan underskrive direkte på telefonen eller iPad'en.</p></div></header>
       <OnsiteQuote items={items} customers={(customers ?? []).map((c) => ({ id: c.id, label: c.company || c.name }))} locations={(locations ?? []) as never} />
     </main>
   )

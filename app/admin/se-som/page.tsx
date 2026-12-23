@@ -49,10 +49,10 @@ export default async function ViewAsPage() {
 
   const test = ctx.isSuperadmin
   return (
-    <main className="admin-shell crm">
+    <main className="admin-shell crm pg">
       <header className="crm-head">
         <div>
-          <p className="crm-kicker">{org.name}</p>
+          
           <h1>Se som</h1>
           <p className="crm-head-sub">Åbn medarbejder-appen eller kundeportalen som en bestemt person.</p>
         </div>

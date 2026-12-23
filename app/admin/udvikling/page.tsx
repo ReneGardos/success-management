@@ -171,9 +171,9 @@ export default async function DevelopmentPage() {
   ]
 
   return (
-    <main className="admin-shell crm">
+    <main className="admin-shell crm pg">
       <header className="crm-head">
-        <div><p className="crm-kicker">{org.name}</p><h1>Udvikling</h1><p className="crm-head-sub">Henvendelser, tilbud, timer og hjemmesiden over tid.</p></div>
+        <div><h1>Udvikling</h1><p className="crm-head-sub">Henvendelser, tilbud, timer og hjemmesiden over tid.</p></div>
       </header>
       <section className="crm-kpis" aria-label="Nøgletal">
         {kpis.map(({ label, value, delta, spark, icon: Icon, href, sub }) => (

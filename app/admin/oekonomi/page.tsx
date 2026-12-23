@@ -85,9 +85,9 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
   const q = (p: number) => `/admin/oekonomi?periode=${p}`
 
   return (
-    <main className="admin-shell crm">
+    <main className="admin-shell crm pg">
       <header className="crm-head">
-        <div><p className="crm-kicker">{org.name}</p><h1>Økonomi</h1><p className="crm-head-sub">Omsætning, lønomkostninger og dækningsbidrag – pr. måned og pr. kunde. Beløb ekskl. moms.</p></div>
+        <div><h1>Økonomi</h1><p className="crm-head-sub">Omsætning, lønomkostninger og dækningsbidrag – pr. måned og pr. kunde. Beløb ekskl. moms.</p></div>
         <nav className="cal-switch" aria-label="Periode">{[3, 6, 12].map((p) => <Link key={p} href={q(p)} aria-current={span === p ? "page" : undefined}>{p} mdr.</Link>)}</nav>
       </header>
       <section className="crm-kpis">

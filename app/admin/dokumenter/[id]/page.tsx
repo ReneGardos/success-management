@@ -28,7 +28,7 @@ export default async function DocumentPage({ params, searchParams }: { params: P
   const link = `${appUrl()}/d/${d.public_token}`
   const editable = d.status === "draft" || d.status === "sent"
   return (
-    <main className="admin-shell crm">
+    <main className="admin-shell crm pg">
       <Link href="/admin/dokumenter" className="crm-back"><ArrowLeft className="size-4" /> Dokumenter</Link>
       <header className="crm-head">
         <div><p className="crm-kicker">{who}</p><h1>{d.title}</h1><p className="crm-head-sub">{docStatus[d.status]}{d.sent_at ? ` · sendt ${new Date(d.sent_at).toLocaleDateString("da-DK")}` : ""}{d.viewed_at ? ` · åbnet ${new Date(d.viewed_at).toLocaleDateString("da-DK")}` : ""}</p></div>

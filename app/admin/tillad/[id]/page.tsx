@@ -38,7 +38,7 @@ export default async function AllowCheckIn({ params }: { params: Promise<{ id: s
     db.from("time_entries").select("id").eq("org_id", org.id).eq("job_id", id).limit(1),
   ])
   return (
-    <main className="admin-shell crm">
+    <main className="admin-shell crm pg">
       <header className="crm-head"><div><h1>Tillad check-in</h1><p className="crm-head-sub">{loc?.name ?? job.title ?? "Vagt"}{job.scheduled_start ? ` · ${formatDay(job.scheduled_start)} kl. ${formatTime(job.scheduled_start)}` : ""}</p></div></header>
       <article className="crm-card">
         <ul className="crm-list">

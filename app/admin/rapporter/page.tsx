@@ -38,8 +38,8 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const completion = all.reduce((a, s) => a + s.total, 0) ? Math.round((all.reduce((a, s) => a + s.done, 0) / all.reduce((a, s) => a + s.total, 0)) * 100) : 0
 
   return (
-    <main className="admin-shell crm">
-      <header className="crm-head"><div><p className="crm-kicker">{org.name}</p><h1>Rengøringsrapporter</h1><p className="crm-head-sub">Hvad medarbejderne har lavet og ikke lavet, med check-ind og -ud, produkter og billeder.</p></div></header>
+    <main className="admin-shell crm pg">
+      <header className="crm-head"><div><h1>Rengøringsrapporter</h1><p className="crm-head-sub">Hvad medarbejderne har lavet og ikke lavet, med check-ind og -ud, produkter og billeder.</p></div></header>
       <section className="crm-kpis">
         <div className="crm-kpi"><div className="crm-kpi-top"><span>Rapporter</span></div><div className="crm-kpi-row"><strong>{reports?.length ?? 0}</strong></div><div className="crm-kpi-foot"><small>seneste 200</small></div></div>
         <div className="crm-kpi"><div className="crm-kpi-top"><span>Opgaver udført</span></div><div className="crm-kpi-row"><strong>{completion}%</strong></div><div className="crm-kpi-foot"><small>af alle afkrydsede opgaver</small></div></div>

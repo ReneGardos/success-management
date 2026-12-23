@@ -26,7 +26,7 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
   const display = lead.company || String(lead.name).replace(/\s*\([^)]+\)$/, "")
 
   return (
-    <main className="admin-shell crm">
+    <main className="admin-shell crm pg">
       <Link href="/admin/leads" className="crm-back"><ArrowLeft className="size-4" /> Pipeline</Link>
       <header className="crm-head">
         <div><p className="crm-kicker">Lead · {statusLabels[lead.status] ?? lead.status}</p><h1>{display}</h1><p className="crm-head-sub"><a href={`mailto:${lead.email}`}>{lead.email}</a>{lead.phone ? <> · <a href={`tel:${String(lead.phone).replace(/\s+/g, "")}`}>{lead.phone}</a></> : null} · oprettet {new Date(lead.created_at).toLocaleDateString("da-DK")}</p></div>

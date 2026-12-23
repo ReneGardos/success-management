@@ -32,7 +32,7 @@ export default async function ReportDetail({ params }: { params: Promise<{ id: s
   const shareUrl = `${appUrl()}/r/${report.public_token}`
 
   return (
-    <main className="admin-shell crm">
+    <main className="admin-shell crm pg">
       <Link href="/admin/rapporter" className="crm-back"><ArrowLeft className="size-4" /> Rapporter</Link>
       <header className="crm-head">
         <div>

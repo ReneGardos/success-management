@@ -28,7 +28,7 @@ export default async function ThreadPage({ params, searchParams }: { params: Pro
   await markRead(thread, "office")
   const name = who ? (who.company || who.name) : "Ukendt"
   return (
-    <main className="admin-shell crm">
+    <main className="admin-shell crm pg">
       <div className="cx is-open">
         <Inbox data={data} activeId={thread.id} filter={sp.vis} />
         <section className="cx-pane">

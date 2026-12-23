@@ -11,8 +11,8 @@ export default async function MessagesPage({ searchParams }: { searchParams: Pro
   const data = await loadInbox(org.id)
   const unread = data.rows.filter((r) => r.unread).length
   return (
-    <main className="admin-shell crm">
-      <header className="crm-head"><div><p className="crm-kicker">{org.name}</p><h1>Beskeder</h1><p className="crm-head-sub">Chat med kunder og medarbejdere. {unread ? `${unread} ulæste.` : "Alt er læst."}</p></div></header>
+    <main className="admin-shell crm pg">
+      <header className="crm-head"><div><h1>Beskeder</h1><p className="crm-head-sub">Chat med kunder og medarbejdere. {unread ? `${unread} ulæste.` : "Alt er læst."}</p></div></header>
       <div className="cx">
         <Inbox data={data} filter={sp.vis} />
         <section className="cx-pane cx-placeholder"><MessagesSquare className="size-8" /><p>Vælg en samtale, eller start en ny.</p></section>

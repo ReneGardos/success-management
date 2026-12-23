@@ -3,7 +3,7 @@ import { notFound } from "next/navigation"
 import { ArrowLeft, FilePlus2, Mail, MapPin, Phone, Receipt, Trash2 } from "lucide-react"
 import { requireRolePage } from "@/lib/auth-guard"
 import { createAdminClient } from "@/lib/supabase/admin"
-import { kr } from "@/lib/backend/quotes"
+import { kr, statusLabels as quoteLabels } from "@/lib/backend/quotes"
 import { displayStatus, invoiceNo, invoiceStatusLabels } from "@/lib/backend/invoices"
 import { createInvoice } from "../../fakturaer/actions"
 import { deleteCustomer, linkLocation, saveCustomer } from "../actions"
@@ -34,7 +34,7 @@ export default async function CustomerPage({ params, searchParams }: { params: P
   const title = c.company || c.name
 
   return (
-    <main className="admin-shell crm">
+    <main className="admin-shell crm pg">
       <Link href="/admin/kunder" className="crm-back"><ArrowLeft className="size-4" /> Kunder</Link>
       <header className="crm-head">
         <div className="crm-head-ident">
@@ -69,7 +69,7 @@ export default async function CustomerPage({ params, searchParams }: { params: P
           <article className="crm-card crm-card-flush">
             <header className="crm-card-head crm-pad"><div><h2>Tilbud</h2></div></header>
             {quotes?.length ? (
-              <table className="crm-table"><tbody>{quotes.map((q) => <tr key={q.id}><td className="crm-mono"><Link href={`/admin/tilbud/${q.id}`}>#{q.quote_number}</Link></td><td>{new Date(q.created_at).toLocaleDateString("da-DK")}</td><td className="num crm-mono">{kr(Number(q.total ?? 0))}{q.billing === "one_time" ? "" : "/md."}</td><td><span className={`crm-pill quote-${q.status}`}>{q.status}</span></td></tr>)}</tbody></table>
+              <table className="crm-table"><tbody>{quotes.map((q) => <tr key={q.id}><td className="crm-mono"><Link href={`/admin/tilbud/${q.id}`}>#{q.quote_number}</Link></td><td>{new Date(q.created_at).toLocaleDateString("da-DK")}</td><td className="num crm-mono">{kr(Number(q.total ?? 0))}{q.billing === "one_time" ? "" : "/md."}</td><td><span className={`crm-pill quote-${q.status}`}>{quoteLabels[q.status] ?? q.status}</span></td></tr>)}</tbody></table>
             ) : <p className="crm-empty">Ingen tilbud.</p>}
           </article>
           <form action={saveCustomer} className="admin-form">

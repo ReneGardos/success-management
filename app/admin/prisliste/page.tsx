@@ -35,8 +35,8 @@ export default async function PriceListPage({ searchParams }: { searchParams: Pr
   const groups = [...new Set(services.map((s) => s.category || "Andet"))]
 
   return (
-    <main className="admin-shell crm">
-      <header className="crm-head"><div><p className="crm-kicker">{org.name}</p><h1>Prisliste</h1><p className="crm-head-sub">Ydelserne bruges i “Tilbud på stedet”, hvor prisen regnes ud automatisk. Faste ydelser prissættes pr. besøg og ganges med antal besøg om måneden.</p></div></header>
+    <main className="admin-shell crm pg">
+      <header className="crm-head"><div><h1>Prisliste</h1><p className="crm-head-sub">Ydelserne bruges i “Tilbud på stedet”, hvor prisen regnes ud automatisk. Faste ydelser prissættes pr. besøg og ganges med antal besøg om måneden.</p></div></header>
       {sp.gemt && <p className="admin-notice is-ok" role="status">Gemt.</p>}
       {sp.slettet && <p className="admin-notice is-ok" role="status">Ydelsen er slettet.</p>}
       {sp.fejl && <p className="admin-notice is-error" role="alert">{sp.fejl}</p>}

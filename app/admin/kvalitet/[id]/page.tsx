@@ -33,7 +33,7 @@ export default async function InspectionPage({ params, searchParams }: { params:
   const loc = insp.location as unknown as { name: string; address: string } | null
   const doneScore = insp.score != null ? Number(insp.score) : null
   return (
-    <main className="admin-shell crm">
+    <main className="admin-shell crm pg">
       <Link href="/admin/kvalitet" className="crm-back"><ArrowLeft className="size-4" /> Kvalitet</Link>
       <header className="crm-head">
         <div><p className="crm-kicker">Kvalitetskontrol · {new Date(insp.created_at).toLocaleDateString("da-DK", { day: "numeric", month: "long", year: "numeric" })}</p><h1>{loc?.name ?? "Sted"}</h1><p className="crm-head-sub">{loc?.address}</p></div>

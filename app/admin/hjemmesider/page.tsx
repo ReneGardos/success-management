@@ -26,9 +26,8 @@ export default async function SitesPage({ searchParams }: { searchParams: Promis
   const base = appUrl()
 
   return (
-    <main className="admin-shell">
+    <main className="admin-shell pg">
       <div className="admin-workspace">
-        <p className="admin-eyebrow">{org.name} / Hjemmesider og API</p>
         <div className="admin-workspace-heading"><div><h1>Hjemmesider og API</h1><p>Hjemmesider sender kontaktformularer, tilbudsønsker og besøgsstatistik ind i {org.name}s indbakke. Data kommer aldrig ind hos andre virksomheder.</p></div></div>
         {sp.gemt && <p className="admin-notice is-ok" role="status">Hjemmesiden er tilføjet.</p>}
         {sp.fejl && <p className="admin-notice is-error" role="alert">{sp.fejl}</p>}

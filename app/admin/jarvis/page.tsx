@@ -25,8 +25,8 @@ export default async function JarvisPage({ searchParams }: { searchParams: Promi
   const usd = (n: number) => `${n.toLocaleString("da-DK", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USD`
 
   return (
-    <main className="admin-shell crm">
-      <header className="crm-head"><div><p className="crm-kicker">{org.name}</p><h1>Jarvis</h1><p className="crm-head-sub">Jeres egen AI-assistent. Tryk på den runde knap nederst til højre for at spørge.</p></div></header>
+    <main className="admin-shell crm pg">
+      <header className="crm-head"><div><h1>Jarvis</h1><p className="crm-head-sub">Jeres egen AI-assistent. Tryk på Jarvis nederst på skærmen for at spørge.</p></div></header>
       {sp.gemt && <p className="admin-notice is-ok" role="status">Indstillingerne er gemt.</p>}
       {sp.fejl && <p className="admin-notice is-error" role="alert">Indstillingerne blev ikke gemt. Prøv igen.</p>}
       <div className="crm-kpis">

@@ -35,9 +35,9 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
   const mrr = rows.filter((r) => r.status === "active").reduce((s, r) => s + Number(r.monthly_value ?? 0), 0)
 
   return (
-    <main className="admin-shell crm">
+    <main className="admin-shell crm pg">
       <header className="crm-head">
-        <div><p className="crm-kicker">{org.name}</p><h1>Kunder</h1><p className="crm-head-sub">{rows.filter((r) => r.status === "active").length} aktive · {kr(mrr).replace(",00 kr.", " kr.")} pr. md. i faste aftaler</p></div>
+        <div><h1>Kunder</h1><p className="crm-head-sub">{rows.filter((r) => r.status === "active").length} aktive · {kr(mrr).replace(",00 kr.", " kr.")} pr. md. i faste aftaler</p></div>
         <div className="crm-head-actions">
           <form className="crm-inline"><input name="q" defaultValue={sp.q ?? ""} placeholder="Søg kunde…" aria-label="Søg kunde" /></form>
           <Link href="?ny=1" className="crm-btn crm-btn-primary"><Plus className="size-4" /> Ny kunde</Link>

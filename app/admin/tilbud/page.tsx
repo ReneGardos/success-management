@@ -20,9 +20,8 @@ export default async function QuotesPage({ searchParams }: { searchParams: Promi
   const pending = rows.filter((r) => r.status === "sent").length
 
   return (
-    <main className="admin-shell">
+    <main className="admin-shell pg">
       <div className="admin-workspace">
-        <p className="admin-eyebrow">{org.name} / Tilbud</p>
         <div className="admin-workspace-heading">
           <div><h1>Tilbud</h1><p>{pending} afventer svar{accepted ? ` · ${kr(accepted)} pr. måned i accepterede aftaler` : ""}</p></div>
           <div className="crm-head-actions">

@@ -37,8 +37,8 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
     </tbody></table>
   ) : <p className="crm-empty">Ingen endnu.</p>
   return (
-    <main className="admin-shell crm">
-      <header className="crm-head"><div><p className="crm-kicker">{org.name}</p><h1>Dokumenter</h1><p className="crm-head-sub">Kontrakter med digital underskrift, medarbejderdokumenter med udløbsdato og fælles politikker.</p></div><Link href="/admin/kurser" className="crm-btn"><GraduationCap className="size-4" /> Kurser</Link></header>
+    <main className="admin-shell crm pg">
+      <header className="crm-head"><div><h1>Dokumenter</h1><p className="crm-head-sub">Kontrakter med digital underskrift, medarbejderdokumenter med udløbsdato og fælles politikker.</p></div><Link href="/admin/kurser" className="crm-btn"><GraduationCap className="size-4" /> Kurser</Link></header>
       {sp.fejl && <p className="admin-notice is-error">{sp.fejl}</p>}
       <section className="crm-kpis">
         <div className="crm-kpi"><div className="crm-kpi-top"><span>Kontrakter</span></div><div className="crm-kpi-row"><strong>{contracts.length}</strong></div><div className="crm-kpi-foot"><small>{contracts.filter((d) => d.status === "signed").length} underskrevet</small></div></div>

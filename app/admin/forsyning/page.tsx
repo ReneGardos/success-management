@@ -27,8 +27,8 @@ export default async function SupplyPage() {
   const low = (stock ?? []).filter((s) => s.status === "low").length
 
   return (
-    <main className="admin-shell crm">
-      <header className="crm-head"><div><p className="crm-kicker">{org.name}</p><h1>Forsyning</h1><p className="crm-head-sub">Medarbejdernes beskeder om mangler og status på produkter ude hos kunderne.</p></div></header>
+    <main className="admin-shell crm pg">
+      <header className="crm-head"><div><h1>Forsyning</h1><p className="crm-head-sub">Medarbejdernes beskeder om mangler og status på produkter ude hos kunderne.</p></div></header>
       <section className="crm-kpis">
         <div className="crm-kpi"><div className="crm-kpi-top"><span>Åbne beskeder</span></div><div className="crm-kpi-row"><strong className={(requests?.length ?? 0) ? "is-warn" : ""}>{requests?.length ?? 0}</strong></div></div>
         <div className="crm-kpi"><div className="crm-kpi-top"><span>Haster</span></div><div className="crm-kpi-row"><strong className={(requests ?? []).some((r) => r.urgent) ? "is-warn" : ""}>{(requests ?? []).filter((r) => r.urgent).length}</strong></div></div>
