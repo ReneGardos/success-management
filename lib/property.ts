@@ -3,7 +3,7 @@ export type FieldStatus = "confirmed" | "found" | "estimated" | "missing" | "che
 export type PropertyField = { value: string | number | null; status: FieldStatus; source: string | null; at: string | null; note?: string }
 export const FIELD_LABELS = {
   municipality: "Kommune", cadastral: "Matrikel", land_area_m2: "Grundareal", building_area_m2: "Bygningsareal", footprint_m2: "Bygningens grundplan",
-  building_type: "Bygningstype", usage: "Bolig eller erhverv", building_count: "Antal bygninger", floors: "Etager", building_year: "Opført",
+  building_type: "Bygningstype", usage: "Bolig eller erhverv", building_count: "Antal bygninger", floors: "Etager", building_year: "Byggeår",
 } as const
 export type FieldKey = keyof typeof FIELD_LABELS
 export type PropertyData = Partial<Record<FieldKey, PropertyField>>

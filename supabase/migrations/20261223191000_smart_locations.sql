@@ -21,4 +21,3 @@ comment on column public.locations.property_data is 'Per field: value, status (c
 
 create index if not exists locations_org_address_idx on public.locations (org_id, address_id) where address_id is not null;
 create index if not exists locations_org_municipality_idx on public.locations (org_id, municipality_code) where municipality_code is not null;
-create index if not exists locations_customer_idx on public.locations (customer_id) where customer_id is not null;
