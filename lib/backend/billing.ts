@@ -5,7 +5,8 @@ import type { Org } from "@/lib/org"
 import { todayLocal } from "@/lib/time"
 
 type Row = { id: string; scheduled_start: string; location: { id: string; name: string; customer_id: string | null; billing_unit: BillUnit | null; billing_price: number | string | null; billing_from: string | null } | null; entries: BillEntry[] | null }
-const COLUMNS = "id, scheduled_start, location:locations!inner(id, name, customer_id, billing_unit, billing_price, billing_from), entries:time_entries(check_in_at, check_out_at, break_min, approved_at)"
+/** Typed as a plain string: the row type is given by `Row`, and the client library gives up on inferring it. */
+const COLUMNS: string = "id, scheduled_start, location:locations!inner(id, name, customer_id, billing_unit, billing_price, billing_from), entries:time_entries(check_in_at, check_out_at, break_min, approved_at)"
 const toVisit = (r: Row): BillVisit | null => (r.location?.customer_id && r.location.billing_unit && r.location.billing_price !== null
   ? { id: r.id, start: r.scheduled_start, locationId: r.location.id, place: r.location.name, customerId: r.location.customer_id, unit: r.location.billing_unit, price: Number(r.location.billing_price), from: r.location.billing_from, entries: r.entries ?? [] } : null)
 
@@ -13,9 +14,8 @@ async function open(orgId: string, customerId?: string): Promise<BillVisit[]> {
   const db = createAdminClient()
   const out: BillVisit[] = []
   for (let page = 0; page < 10; page++) {
-    let q = db.from("jobs").select(COLUMNS).eq("org_id", orgId).eq("status", "completed").is("invoice_id", null).not("location.billing_unit", "is", null).order("scheduled_start").order("id").range(page * 500, page * 500 + 499)
-    q = customerId ? q.eq("location.customer_id", customerId) : q.not("location.customer_id", "is", null)
-    const { data, error } = await q
+    const base = db.from("jobs").select(COLUMNS).eq("org_id", orgId).eq("status", "completed").is("invoice_id", null).not("location.billing_unit", "is", null).order("scheduled_start").order("id").range(page * 500, page * 500 + 499)
+    const { data, error } = await (customerId ? base.eq("location.customer_id", customerId) : base.not("location.customer_id", "is", null))
     if (error) throw new Error(error.message)
     out.push(...((data ?? []) as unknown as Row[]).map(toVisit).filter((v): v is BillVisit => v !== null))
     if ((data ?? []).length < 500) break
