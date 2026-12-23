@@ -7,6 +7,9 @@ import { createAdminClient } from "@/lib/supabase/admin"
 import { geocodeAddress, searchAddresses, type AddressHit } from "@/lib/geo"
 import { findGround } from "@/lib/backend/ground"
 import { cleanBoundary, distanceToBoundary, type Boundary } from "@/lib/parcel"
+import { clearedColumns, createFromAddress, profileForText, registerColumns, type Created, type NewPlace } from "@/lib/backend/locations"
+import { isId, officialAddress, propertyProfile } from "@/lib/backend/registers"
+import { EDITABLE, mergeProperty, propertyColumns, type PropertyData } from "@/lib/property"
 
 const back = "/admin/steder"
 const text = (formData: FormData, key: string) => String(formData.get(key) ?? "").trim()
@@ -23,7 +26,10 @@ export async function saveLocation(formData: FormData) {
   const current = existing && existing.lat !== null && existing.lng !== null ? { lat: existing.lat as number, lng: existing.lng as number } : null
   // A point set by hand (map or phone) is never moved by an edit to the address text, and a failed lookup never removes a point.
   const keep = current && (existing!.address === address || existing!.position_source === "map" || existing!.position_source === "phone")
-  const found = keep ? null : await geocodeAddress(address)
+  // The official register first; OpenStreetMap only when the register does not know exactly one such address.
+  const newAddress = !existing || existing.address !== address
+  const official = newAddress ? await profileForText(address) : null
+  const found = keep ? null : official ? { lat: official.address.lat, lng: official.address.lng } : await geocodeAddress(address)
   const coords = keep ? current : found ?? current
 
   const customerId = text(formData, "customer_id")
@@ -38,7 +44,8 @@ export async function saveLocation(formData: FormData) {
     address,
     lat: coords?.lat ?? null,
     lng: coords?.lng ?? null,
-    ...(found ? { position_source: "address" } : {}),
+    ...(found ? { position_source: "address", geocoding_status: official ? "official" : "openstreetmap" } : coords ? {} : { geocoding_status: "missing" }),
+    ...(newAddress ? (official ? registerColumns(official) : clearedColumns) : {}),
     ...(moved ? { boundary: ground?.boundary ?? null, boundary_source: ground?.source ?? null, boundary_label: ground?.label ?? null } : {}),
     customer_id: customer?.id ?? null,
     checkout_checklist: text(formData, "checkout_checklist") === "on",
@@ -60,6 +67,59 @@ export async function saveLocation(formData: FormData) {
   redirect(`${back}?gemt=${!coords ? "uden-position" : moved && !ground ? "uden-grund" : "1"}`)
 }
 
+/** "Godkend og opret" on the address card. */
+export async function createSmartLocation(n: NewPlace): Promise<Created> {
+  const { org } = await requireRoleAction(["admin"])
+  const s = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : "")
+  if (!isId(n?.addressId) || (n.customerId && !isId(n.customerId))) return { ok: false, message: "Vælg en adresse først." }
+  const p = n.point && Number.isFinite(n.point.lat) && Number.isFinite(n.point.lng) ? { lat: Number(n.point.lat), lng: Number(n.point.lng) } : null
+  const r = await createFromAddress(org.id, { addressId: n.addressId, name: s(n.name, 160), customerId: n.customerId || null, contactName: s(n.contactName, 120), contactPhone: s(n.contactPhone, 40), checklist: s(n.checklist, 20), point: p, allowDuplicate: n.allowDuplicate === true })
+  if (r.ok) revalidatePath("/admin", "layout")
+  return r
+}
+
+/** Fetches the facts again from the registers. What a person has corrected is kept. */
+export async function refreshProperty(formData: FormData) {
+  const { org } = await requireRoleAction(["admin"])
+  const id = text(formData, "id")
+  const db = createAdminClient()
+  const { data: loc } = isId(id) ? await db.from("locations").select("address, address_id, property_data, lat, lng").eq("org_id", org.id).eq("id", id).maybeSingle() : { data: null }
+  if (!loc) redirect(back)
+  const here = `${back}/${id}`
+  const known = loc!.address_id ? await officialAddress(String(loc!.address_id)) : null
+  const profile = known ? await propertyProfile(known) : await profileForText(String(loc!.address))
+  if (!profile) redirect(`${here}?fejl=${encodeURIComponent("Adressen blev ikke fundet entydigt i adresseregisteret. Ret adressen på stedet, så den har postnummer og by.")}`)
+  const property = mergeProperty((loc!.property_data ?? {}) as PropertyData, profile!.property)
+  const cols = registerColumns({ ...profile!, property })
+  const { error } = await db.from("locations").update({
+    ...cols, ...(loc!.lat === null ? { lat: profile!.address.lat, lng: profile!.address.lng, position_source: "address", geocoding_status: "official" } : {}), updated_at: new Date().toISOString(),
+  }).eq("org_id", org.id).eq("id", id)
+  if (error) redirect(`${here}?fejl=${encodeURIComponent("Oplysningerne blev ikke gemt.")}`)
+  revalidatePath("/admin", "layout")
+  redirect(`${here}?ejendom=${profile!.problems.length ? encodeURIComponent(profile!.problems.join(" ")) : "ok"}`)
+}
+
+/** Corrections made by hand: they are marked as confirmed and survive later lookups. */
+export async function saveProperty(formData: FormData) {
+  const { org, fullName } = await requireRoleAction(["admin"])
+  const id = text(formData, "id")
+  const db = createAdminClient()
+  const { data: loc } = isId(id) ? await db.from("locations").select("property_data").eq("org_id", org.id).eq("id", id).maybeSingle() : { data: null }
+  if (!loc) redirect(back)
+  const data = { ...((loc!.property_data ?? {}) as PropertyData) }
+  const at = new Date().toISOString()
+  for (const k of EDITABLE) {
+    const raw = text(formData, k).slice(0, 120)
+    const value = k === "building_type" ? raw || null : raw ? Math.round(Number(raw.replace(/\./g, "").replace(",", "."))) : null
+    if (typeof value === "number" && !(value >= 0 && value < 100_000_000)) redirect(`${back}/${id}?fejl=${encodeURIComponent("Skriv hele tal uden bogstaver.")}`)
+    if (value === (data[k]?.value ?? null)) continue
+    data[k] = value === null ? { value: null, status: "missing", source: null, at } : { value, status: "confirmed", source: `Rettet af ${fullName || "kontoret"}`, at }
+  }
+  const { error } = await db.from("locations").update({ property_data: data, ...propertyColumns(data), updated_at: at }).eq("org_id", org.id).eq("id", id)
+  revalidatePath("/admin", "layout")
+  redirect(`${back}/${id}?${error ? `fejl=${encodeURIComponent("Rettelsen blev ikke gemt.")}` : "ejendom=ok"}`)
+}
+
 /** Saves the check-in area from the map: the point, the circle and the ground the admin has seen and approved. */
 export async function saveArea(id: string, a: { lat: number; lng: number; radius: number; boundary: Boundary | null; source: string | null; label: string | null }) {
   const { org } = await requireRoleAction(["admin"])
@@ -67,7 +127,7 @@ export async function saveArea(id: string, a: { lat: number; lng: number; radius
   const boundary = a.boundary?.length ? cleanBoundary(a.boundary) : null
   if (a.boundary?.length && !boundary) return { ok: false }
   const source = boundary ? (["matrikel", "building", "drawn"].includes(a.source ?? "") ? a.source : "drawn") : null
-  const { error } = await createAdminClient().from("locations").update({ lat: a.lat, lng: a.lng, position_source: "map", radius_m: Math.min(2000, Math.max(50, Math.round(Number(a.radius)) || 200)), boundary, boundary_source: source, boundary_label: boundary ? (a.label ?? "").slice(0, 120) || null : null, updated_at: new Date().toISOString() }).eq("org_id", org.id).eq("id", id)
+  const { error } = await createAdminClient().from("locations").update({ lat: a.lat, lng: a.lng, position_source: "map", geocoding_status: "manual", radius_m: Math.min(2000, Math.max(50, Math.round(Number(a.radius)) || 200)), boundary, boundary_source: source, boundary_label: boundary ? (a.label ?? "").slice(0, 120) || null : null, updated_at: new Date().toISOString() }).eq("org_id", org.id).eq("id", id)
   revalidatePath("/admin", "layout")
   return { ok: !error }
 }
@@ -82,7 +142,7 @@ export async function setLocationPosition(id: string, lat: number, lng: number) 
   // Standing on the ground that is already saved: keep it (it may be drawn by hand).
   const keep = loc.boundary && distanceToBoundary(loc.boundary as Boundary, lat, lng) <= 30
   const ground = keep ? null : (await findGround(lat, lng)).ground
-  const { error } = await db.from("locations").update({ lat, lng, position_source: "phone", ...(keep ? {} : { boundary: ground?.boundary ?? null, boundary_source: ground?.source ?? null, boundary_label: ground?.label ?? null }), updated_at: new Date().toISOString() }).eq("org_id", org.id).eq("id", id)
+  const { error } = await db.from("locations").update({ lat, lng, position_source: "phone", geocoding_status: "manual", ...(keep ? {} : { boundary: ground?.boundary ?? null, boundary_source: ground?.source ?? null, boundary_label: ground?.label ?? null }), updated_at: new Date().toISOString() }).eq("org_id", org.id).eq("id", id)
   revalidatePath("/admin", "layout")
   return { ok: !error, ground: keep ? (loc.boundary_label as string | null) : ground?.label ?? null }
 }
