@@ -24,9 +24,13 @@ export async function whoAsks(area: unknown): Promise<Who> {
   return { ...g, area, customerIds: customerIds.map(String) }
 }
 
-export async function monthUsage(orgId: string) {
+export type AiUsage = { cost: number; admin: number; employee: number; customer: number; user_day: number }
+/** This month's use, added up in the database. Throws when it is unknown, so the budget can never be passed unseen. */
+export async function monthUsage(orgId: string, userId?: string): Promise<AiUsage> {
   const now = new Date()
   const from = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString()
-  const { data } = await createAdminClient().from("ai_usage").select("cost_usd, area, user_id, created_at").eq("org_id", orgId).gte("created_at", from).limit(20000)
-  return data ?? []
+  const { data, error } = await createAdminClient().rpc("ai_usage_summary", { p_org: orgId, p_since: from, p_user: userId ?? null })
+  if (error || !data) throw new Error(`Forbruget kunne ikke læses: ${error?.message ?? "tomt svar"}`)
+  const u = data as AiUsage
+  return { ...u, cost: Number(u.cost) }
 }
