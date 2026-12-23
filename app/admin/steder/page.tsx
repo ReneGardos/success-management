@@ -5,6 +5,9 @@ import { loadLocations } from "@/lib/backend/shifts"
 import { mapsLink } from "@/lib/geo"
 import UseMyPosition from "@/components/use-my-position"
 import GeofenceMap from "@/components/geofence-map"
+import AddLocation from "@/components/add-location"
+import LocationsMap from "@/components/locations-map"
+import { standardChecklists } from "@/lib/standard-checklists"
 import { cadastreConfigured } from "@/lib/backend/ground"
 import { saveLocation, toggleLocation } from "./actions"
 
@@ -41,7 +44,7 @@ export default async function LocationsPage({ searchParams }: { searchParams: Pr
   const { gemt, fejl, vis } = await searchParams
   const { locations, error } = await loadLocations(org.id, vis !== "alle")
   const { data: taskRows } = await createAdminClient().from("location_tasks").select("location_id").eq("org_id", org.id).eq("active", true).limit(5000)
-  const { data: customerRows } = await createAdminClient().from("customers").select("id, name, company").eq("org_id", org.id).order("name").limit(1000)
+  const { data: customerRows } = await createAdminClient().from("customers").select("id, name, company, contact_name, phone").eq("org_id", org.id).order("name").limit(1000)
   const customers: CustomerOption[] = (customerRows ?? []).map((c) => ({ id: String(c.id), label: (c.company as string | null) || String(c.name) }))
   const taskCount = new Map<string, number>()
   for (const t of taskRows ?? []) taskCount.set(String(t.location_id), (taskCount.get(String(t.location_id)) ?? 0) + 1)
@@ -55,12 +58,16 @@ export default async function LocationsPage({ searchParams }: { searchParams: Pr
         {gemt === "1" && <p className="admin-notice is-ok" role="status">Stedet er gemt, og positionen er fundet på kortet. Åbn stedet for at se området.</p>}
         {gemt === "uden-position" && <p className="admin-notice" role="status">Stedet er gemt, men adressen blev ikke fundet. Skriv postnummer og by med, eller åbn stedet og sæt punktet på kortet.</p>}
         {gemt === "uden-grund" && <p className="admin-notice" role="status">Stedet er gemt, men grunden blev ikke fundet automatisk. Åbn stedet, og vælg eller tegn den på kortet.</p>}
-        {!cadastreConfigured() && <p className="admin-notice" role="status">Matriklen er ikke slået til endnu, så der bruges bygningens omrids. Læg en gratis nøgle fra Datafordeleren ind i Vercel som DATAFORDELER_API_KEY.</p>}
+        {!cadastreConfigured() && <p className="admin-notice" role="status">Matriklen er ikke slået til endnu, så grund, areal og bygningsdata mangler, og der bruges bygningens omrids. Læg en gratis nøgle fra Datafordeleren ind i Vercel som DATAFORDELER_API_KEY.</p>}
         {fejl && <p className="admin-notice is-error" role="alert">{fejl}</p>}
         {error && <p className="admin-notice is-error" role="alert">{error}</p>}
 
-        <details className="admin-form" open={!locations.length}>
-          <summary><Plus className="size-4" aria-hidden="true" /> Tilføj sted</summary>
+        <AddLocation
+          customers={(customerRows ?? []).map((c) => ({ id: String(c.id), label: (c.company as string | null) || String(c.name), contact: (c.contact_name as string | null) ?? null, phone: (c.phone as string | null) ?? null }))}
+          checklists={standardChecklists.map((c) => ({ key: c.key, name: c.name, count: c.items.length }))}
+        />
+        <details className="admin-form">
+          <summary><Plus className="size-4" aria-hidden="true" /> Opret manuelt</summary>
           <form action={saveLocation}><LocationFields customers={customers} /></form>
         </details>
 
@@ -68,6 +75,13 @@ export default async function LocationsPage({ searchParams }: { searchParams: Pr
           <a href="?vis=aktive" aria-current={vis !== "alle" ? "page" : undefined}>Aktive</a>
           <a href="?vis=alle" aria-current={vis === "alle" ? "page" : undefined}>Alle</a>
         </nav>
+
+        {locations.filter((l) => l.lat !== null && l.lng !== null).length > 1 && (
+          <details className="admin-form">
+            <summary><MapPin className="size-4" aria-hidden="true" /> Alle steder på kortet</summary>
+            <LocationsMap dots={locations.filter((l) => l.lat !== null && l.lng !== null).map((l) => ({ id: l.id, name: l.name, lat: l.lat!, lng: l.lng! }))} />
+          </details>
+        )}
 
         <div className="admin-mail-list">
           {locations.map((l) => (
@@ -84,7 +98,7 @@ export default async function LocationsPage({ searchParams }: { searchParams: Pr
                 <span className={`admin-badge ${l.boundary ? "status-won" : "status-new"}`}>{l.lat === null ? "Mangler position" : l.boundary ? l.boundary_label ?? "Grund valgt" : `Kun cirkel · ${l.radius_m} m`}</span>
               </summary>
               <div className="admin-location-body">
-                <p className="admin-inline-form"><a href={`/admin/steder/${l.id}`} className="admin-primary">Tjekliste og produkter</a> <a href={mapsLink(l.address)} target="_blank" rel="noreferrer">Vis på kort</a> <UseMyPosition id={l.id} /></p>
+                <p className="admin-inline-form"><a href={`/admin/steder/${l.id}`} className="admin-primary">Åbn stedet</a> <a href={mapsLink(l.address)} target="_blank" rel="noreferrer">Vis på kort</a> <UseMyPosition id={l.id} /></p>
                 <GeofenceMap id={l.id} lat={l.lat} lng={l.lng} radius={l.radius_m} boundary={l.boundary ?? null} source={l.boundary_source ?? null} label={l.boundary_label ?? null} search={/\b\d{4}\b/.test(l.address) ? l.address : `${l.name}, ${l.address}`} />
                 <form action={saveLocation}><LocationFields location={l} customers={customers} /></form>
                 <form action={toggleLocation} className="admin-job-delete">
@@ -95,7 +109,7 @@ export default async function LocationsPage({ searchParams }: { searchParams: Pr
               </div>
             </details>
           ))}
-          {!locations.length && !error && <div className="admin-empty-state admin-empty-state-compact"><strong>0</strong><span>steder</span><p>Tilføj jeres første kunde/adresse ovenfor.</p></div>}
+          {!locations.length && !error && <div className="admin-empty-state admin-empty-state-compact"><strong>0</strong><span>steder</span><p>Skriv jeres første adresse i feltet ovenfor.</p></div>}
         </div>
       </div>
     </main>

@@ -8,6 +8,12 @@ import { loadInsights } from "@/lib/backend/insights"
 import { groupVisits, skippedTasks, summarize } from "@/lib/insights"
 import { addDays, copenhagenToIso, dayKey, formatTime, todayLocal } from "@/lib/time"
 import { isClock, isDay, isUuid, mayDo, range, str } from "@/lib/ai/schema"
+import { addCommand } from "@/lib/address"
+import { metres } from "@/lib/geo"
+import { FIELD_LABELS, showValue, STATUS_LABELS, suggestChecklist, type FieldKey, type PropertyData } from "@/lib/property"
+import { findDuplicates, loadPlaces, nearest } from "@/lib/backend/locations"
+import { exactAddress, isId, officialAddress, propertyProfile, searchOfficial } from "@/lib/backend/registers"
+import { standardChecklists } from "@/lib/standard-checklists"
 import type { ToolDef } from "@/lib/ai/gateway"
 import type { Who } from "@/lib/ai/who"
 
@@ -51,7 +57,12 @@ const adminTools: ToolDef[] = [
   def("ledige_medarbejdere", "Hvem kan tage en vagt: tjekker andre vagter og godkendt fravær.", obj({ date: s("yyyy-mm-dd"), start: s("HH:MM"), end: s("HH:MM") }, ["date", "start", "end"])),
   def("fravaer", "Fravær og ferieønsker i en periode, også dem der venter på svar.", obj(DATES)),
   def("timer_og_loen", "Arbejdede timer og bruttoløn pr. medarbejder i en periode.", obj(DATES)),
-  def("steder", "Alle steder: adresse, tjekliste, instruktioner, og hvad der mangler. Koder vises aldrig, kun om de er udfyldt."),
+  def("steder", "Alle steder: adresse, kommune, kunde, kontaktperson, ejendomsdata, tjekliste, instruktioner, og hvad der mangler. Koder vises aldrig, kun om de er udfyldt."),
+  def("find_adresse", "Søg en dansk adresse i det officielle adresseregister. Giver adresser med id.", obj({ text: s("Fx Bredgade 20, Herning") }, ["text"])),
+  def("ejendom", "Ejendomsoplysninger om en adresse fra offentlige registre (BBR, Matriklen): areal, bygningstype, etager, byggeår, grund. Hvert felt har status og kilde. Viser også, om stedet findes i forvejen.", obj({ address_id: s("Adressens id fra find_adresse") }, ["address_id"])),
+  def("steder_i_naerheden", "Virksomhedens egne steder inden for en afstand i luftlinje fra et sted, en adresse eller kontoret (uden id bruges kontorets adresse).", obj({ location_id: s("Stedets id"), address_id: s("Adressens id fra find_adresse"), km: { type: "number", description: "Højst 200, normalt 10" } })),
+  def("steder_taet_paa_hinanden", "Par af virksomhedens steder, der ligger tæt på hinanden i luftlinje.", obj({ km: { type: "number", description: "Højst 50, normalt 2" } })),
+  def("foreslaa_nyt_sted", "Foreslå at oprette et nyt sted på en adresse. Oplysninger om ejendommen hentes automatisk. Kræver godkendelse.", obj({ address_id: s("Adressens id fra find_adresse"), name: s("Navn på stedet, hvis brugeren har givet et"), customer_id: s("Kundens id, hvis kendt"), also_if_exists: { type: "boolean", description: "Kun når brugeren har sagt, at stedet skal oprettes, selv om adressen findes i forvejen" } }, ["address_id"])),
   def("kunder", "Find kunder. Tom søgning giver alle.", obj({ search: s("Navn, firma eller email") })),
   def("fakturaer", "Fakturaer med beløb og status.", obj({ status: { type: "string", enum: ["alle", "kladde", "ubetalt", "forfalden", "betalt"] } })),
   def("henvendelser", "Seneste henvendelser, tilbudsønsker, kundefeedback og meldte mangler.", obj({ days: { type: "integer", description: "Antal dage tilbage, højst 90" } })),
@@ -63,7 +74,7 @@ const adminTools: ToolDef[] = [
   def("foreslaa_besked", "Skriv et udkast til en besked til én medarbejder eller én kunde i appens chat. Kræver godkendelse.", obj({ to: { type: "string", enum: ["employee", "customer"] }, id: s("Medarbejderens eller kundens id"), message: s("Hele beskeden") }, ["to", "id", "message"])),
   def("foreslaa_fravaerssvar", "Foreslå at godkende eller afvise et fraværsønske. Kræver godkendelse.", obj({ absence_id: s("Fraværets id"), decision: { type: "string", enum: ["approved", "declined"] } }, ["absence_id", "decision"])),
   def("foreslaa_tjekliste", "Foreslå opgaver til et steds tjekliste. Opgaver, der findes, springes over. Kræver godkendelse.", obj({ location_id: s("Stedets id"), tasks: { type: "array", items: obj({ area: s("Fx Køkken, Toilet, Gulve"), label: s("Opgaven, kort") }, ["label"]) } }, ["location_id", "tasks"])),
-  def("foreslaa_stedinfo", "Foreslå tekst til et steds instruktioner, nøgle eller parkering. Erstatter den nuværende tekst. Aldrig koder. Kræver godkendelse.", obj({ location_id: s("Stedets id"), instructions: s("Sådan gør vi her"), key_info: s("Nøgle"), parking_info: s("Parkering") }, ["location_id"])),
+  def("foreslaa_stedinfo", "Foreslå kontaktperson, telefon, instruktioner, nøgle eller parkering på et sted. Erstatter den nuværende tekst. Aldrig koder. Kræver godkendelse.", obj({ location_id: s("Stedets id"), instructions: s("Sådan gør vi her"), key_info: s("Nøgle"), parking_info: s("Parkering"), contact_name: s("Kontaktperson"), contact_phone: s("Telefon til kontaktpersonen") }, ["location_id"])),
 ]
 
 async function admin(name: string, a: Args, w: Who): Promise<Result> {
@@ -107,11 +118,45 @@ async function admin(name: string, a: Args, w: Who): Promise<Result> {
     }
     case "steder": {
       const [{ data: locs }, { data: tasks }] = await Promise.all([
-        db.from("locations").select("id, name, address, lat, door_code, alarm_code, key_info, parking_info, access_notes, instructions, customer:customers(name, company)").eq("org_id", org).eq("active", true).order("name").limit(200),
+        db.from("locations").select("id, name, address, lat, door_code, alarm_code, key_info, parking_info, access_notes, instructions, contact_name, contact_phone, municipality_name, building_type, building_area_m2, land_area_m2, floors, building_year, customer:customers(name, company)").eq("org_id", org).eq("active", true).order("name").limit(200),
         db.from("location_tasks").select("location_id, label, area").eq("org_id", org).eq("active", true).order("position").limit(3000),
       ])
-      return { data: (locs ?? []).map((l) => ({ id: l.id, navn: l.name, adresse: l.address, kunde: (l.customer as unknown as { company: string | null; name: string | null } | null)?.company ?? nameOf(l.customer), gps_sat: l.lat !== null, doerkode_udfyldt: Boolean(l.door_code), alarm_udfyldt: Boolean(l.alarm_code), noegle: l.key_info, parkering: l.parking_info, instruktioner: l.instructions, tjekliste: (tasks ?? []).filter((t) => t.location_id === l.id).slice(0, 60).map((t) => `${t.area ? `${t.area}: ` : ""}${t.label}`) })) }
+      return { data: (locs ?? []).map((l) => ({ id: l.id, navn: l.name, adresse: l.address, kunde: (l.customer as unknown as { company: string | null; name: string | null } | null)?.company ?? nameOf(l.customer), kontaktperson: l.contact_name, kontakttelefon: l.contact_phone, kommune: l.municipality_name, bygningstype: l.building_type, bygningsareal_m2: l.building_area_m2, grundareal_m2: l.land_area_m2, etager: l.floors, opfoert: l.building_year, gps_sat: l.lat !== null, doerkode_udfyldt: Boolean(l.door_code), alarm_udfyldt: Boolean(l.alarm_code), noegle: l.key_info, parkering: l.parking_info, instruktioner: l.instructions, tjekliste: (tasks ?? []).filter((t) => t.location_id === l.id).slice(0, 60).map((t) => `${t.area ? `${t.area}: ` : ""}${t.label}`) })) }
     }
+    case "find_adresse": {
+      const r = await searchOfficial(str(a.text, 200))
+      if (r.problem) return bad(r.problem)
+      return { data: { adresser: r.hits.map((h) => ({ address_id: h.id, adresse: h.label })), ...(r.exact ? { passer_praecist: r.exact.id } : {}), ...(r.townMissed ? { note: "Ingen i den by, brugeren nævnte. Spørg, om det er en af disse." } : {}), ...(r.streets.length && !r.hits.length ? { note: "Husnummer mangler.", veje: r.streets } : {}) } }
+    }
+    case "ejendom": {
+      const address = isId(a.address_id) ? await officialAddress(a.address_id) : null
+      if (!address) return bad("Adressen kunne ikke hentes.")
+      const [p, places] = await Promise.all([propertyProfile(address), loadPlaces(org)])
+      return { data: { adresse: address.label, oplysninger: facts(p.property), bemaerkninger: p.problems, findes_i_forvejen: findDuplicates(places, address).map((x) => ({ id: x.id, navn: x.name })), naermeste_steder: nearest(places, address, 25000).slice(0, 5).map((x) => ({ navn: x.name, afstand: metres(x.metres) })) } }
+    }
+    case "steder_i_naerheden": {
+      const km = Math.min(200, Math.max(0.1, Number(a.km) || 10))
+      const places = await loadPlaces(org, true)
+      let from: { lat: number; lng: number } | null = null, name = ""
+      if (isUuid(a.location_id)) {
+        const l = places.find((x) => x.id === a.location_id)
+        if (!l) return bad("Stedet findes ikke.")
+        if (l.lat === null || l.lng === null) return bad("Stedet har ingen position på kortet endnu.")
+        from = { lat: l.lat, lng: l.lng }; name = l.name
+      } else {
+        const x = isId(a.address_id) ? await officialAddress(a.address_id) : w.org.address ? await exactAddress(w.org.address) : null
+        if (!x) return bad("Ukendt udgangspunkt. Spørg, hvilket sted eller hvilken adresse der skal måles fra.")
+        from = x; name = x.label
+      }
+      return { data: { maalt_fra: name, km, note: "Afstand i luftlinje.", steder: nearest(places, from, km * 1000, isUuid(a.location_id) ? a.location_id : undefined).slice(0, 60).map((x) => ({ id: x.id, navn: x.name, adresse: x.address, afstand: metres(x.metres) })), uden_position: places.filter((x) => x.lat === null).map((x) => x.name) } }
+    }
+    case "steder_taet_paa_hinanden": {
+      const km = Math.min(50, Math.max(0.05, Number(a.km) || 2))
+      const places = await loadPlaces(org, true)
+      const pairs = places.flatMap((x, i) => (x.lat === null || x.lng === null ? [] : nearest(places.slice(i + 1), { lat: x.lat, lng: x.lng }, km * 1000).map((y) => ({ a: x.name, b: y.name, m: y.metres }))))
+      return { data: { km, par: pairs.sort((x, y) => x.m - y.m).slice(0, 60).map((x) => ({ sted: x.a, andet_sted: x.b, afstand: metres(x.m) })), uden_position: places.filter((x) => x.lat === null).map((x) => x.name) } }
+    }
+    case "foreslaa_nyt_sted": return proposePlace(w, a)
     case "kunder": {
       const q = str(a.search, 80).replace(/[%,()*\\]/g, " ").trim()
       let query = db.from("customers").select("id, name, company, contact_name, email, phone, address, status, monthly_value, notes").eq("org_id", org).order("name").limit(40)
@@ -211,7 +256,7 @@ async function admin(name: string, a: Args, w: Who): Promise<Result> {
       if (!isUuid(a.location_id)) return bad("Ugyldigt id.")
       const { data: loc } = await db.from("locations").select("name").eq("org_id", org).eq("id", a.location_id).maybeSingle()
       if (!loc) return bad("Stedet findes ikke.")
-      const labels = { instructions: "Sådan gør vi her", key_info: "Nøgle", parking_info: "Parkering" } as const
+      const labels = { instructions: "Sådan gør vi her", key_info: "Nøgle", parking_info: "Parkering", contact_name: "Kontaktperson", contact_phone: "Telefon" } as const
       const fields: Record<string, string> = {}
       for (const k of Object.keys(labels) as (keyof typeof labels)[]) { const v = str(a[k], k === "instructions" ? 4000 : 500); if (v) fields[k] = v }
       if (!Object.keys(fields).length) return bad("Ingen tekst.")
@@ -219,6 +264,40 @@ async function admin(name: string, a: Args, w: Who): Promise<Result> {
     }
   }
   return bad("Ukendt værktøj.")
+}
+
+const facts = (p: PropertyData) => (Object.keys(FIELD_LABELS) as FieldKey[]).filter((k) => p[k]).map((k) => { const f = p[k]!; return { felt: FIELD_LABELS[k], vaerdi: f.value === null ? null : showValue(k, f), status: STATUS_LABELS[f.status], kilde: f.source, note: f.note } })
+
+/** A new location at an official address. The card shows what was found; the facts are fetched again when it is approved. */
+async function proposePlace(w: Who, a: Args): Promise<Result> {
+  const address = isId(a.address_id) ? await officialAddress(a.address_id) : null
+  if (!address) return bad("Adressen kunne ikke hentes. Slå den op med find_adresse først.")
+  const places = await loadPlaces(w.org.id)
+  const twins = findDuplicates(places, address)
+  if (twins.length && a.also_if_exists !== true) return { data: { fejl: "Der findes allerede et sted på adressen.", steder: twins.map((x) => ({ id: x.id, navn: x.name, aktivt: x.active })) } }
+  const { data: c } = isUuid(a.customer_id) ? await createAdminClient().from("customers").select("id, name, company").eq("org_id", w.org.id).eq("id", a.customer_id).maybeSingle() : { data: null }
+  if (a.customer_id && !c) return bad("Kunden findes ikke.")
+  const { property } = await propertyProfile(address)
+  const customer = c ? c.company || c.name : null
+  const name = str(a.name, 160) || customer || `${address.street} ${address.number}`
+  const list = standardChecklists.find((x) => x.key === suggestChecklist(property.building_type?.value))
+  const known = facts(property).filter((f) => f.vaerdi !== null)
+  return propose(w, "create_location", { address_id: address.id, name, customer_id: c?.id ?? null, checklist: list?.key ?? null, allow_duplicate: twins.length > 0 }, `Opret stedet ${name}`, [
+    address.label, ...(customer ? [`Kunde: ${customer}`] : []), ...known.map((f) => `${f.felt}: ${f.vaerdi} (${f.status.toLowerCase()}, ${f.kilde})`), ...(list ? [`Tjekliste: ${list.name} (${list.items.length} opgaver)`] : []),
+  ])
+}
+
+/** "Tilføj Danmarksgade 31, 7430 Ikast" without the language model. Null when the text is something else. */
+export async function proposeFromText(text: string, w: Who): Promise<{ text: string; proposal?: Proposal } | null> {
+  const query = addCommand(text)
+  if (!query || w.area !== "admin") return null
+  const r = await searchOfficial(query)
+  if (r.problem) return { text: r.problem }
+  if (!r.exact) return { text: r.hits.length ? `Hvilken adresse mener du? Skriv “tilføj” og hele adressen.\n${r.hits.slice(0, 6).map((h) => `- ${h.label}`).join("\n")}` : `Jeg fandt ikke ${query}. Skriv vejnavn, husnummer, postnummer og by.` }
+  const p = await proposePlace(w, { address_id: r.exact.id })
+  if (p.proposal) return { text: `Jeg fandt ${r.exact.label}. Tjek oplysningerne, og godkend.`, proposal: p.proposal }
+  const d = p.data as { fejl?: string; steder?: { navn: string }[] }
+  return { text: `${d.fejl ?? "Det lykkedes ikke."}${d.steder ? ` ${d.steder.map((x) => x.navn).join(", ")}.` : ""}` }
 }
 
 // ------------------------------------------------------------------ Employee: only their own data, never pay or codes
@@ -347,6 +426,6 @@ export async function runTool(name: string, args: Args, w: Who): Promise<Result>
 
 /** What the person sees while Jarvis looks something up. */
 export const stepLabels: Record<string, string> = {
-  kraever_handling: "Tjekker, hvad der kræver handling", vagter: "Slår vagter op", medarbejdere: "Finder medarbejdere", ledige_medarbejdere: "Ser, hvem der er ledig", fravaer: "Tjekker fravær", timer_og_loen: "Regner timer og løn", steder: "Slår steder op", kunder: "Finder kunder", fakturaer: "Gennemgår fakturaer", noegletal: "Regner nøgletal", henvendelser: "Læser henvendelser", tilbud: "Gennemgår tilbud",
+  kraever_handling: "Tjekker, hvad der kræver handling", vagter: "Slår vagter op", medarbejdere: "Finder medarbejdere", ledige_medarbejdere: "Ser, hvem der er ledig", fravaer: "Tjekker fravær", timer_og_loen: "Regner timer og løn", steder: "Slår steder op", find_adresse: "Søger i adresseregisteret", ejendom: "Henter ejendomsoplysninger", steder_i_naerheden: "Måler afstande", steder_taet_paa_hinanden: "Måler afstande", kunder: "Finder kunder", fakturaer: "Gennemgår fakturaer", noegletal: "Regner nøgletal", henvendelser: "Læser henvendelser", tilbud: "Gennemgår tilbud",
   mine_vagter: "Slår dine vagter op", vagt_detaljer: "Læser om vagten", ledige_vagter: "Finder ledige vagter", mine_timer: "Tæller dine timer", mit_fravaer: "Tjekker dit fravær", mine_besoeg: "Slår jeres besøg op", mine_rapporter: "Læser rapporter", mine_fakturaer: "Finder jeres fakturaer", ydelser: "Finder ydelser",
 }

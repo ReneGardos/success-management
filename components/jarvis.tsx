@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { usePathname, useRouter } from "next/navigation"
 import { Check, Loader2, Mic, RotateCcw, Send, Sparkles, Volume2, VolumeX, X } from "lucide-react"
 import { Markdown } from "@/lib/md"
+import { speechApi, type Recognition } from "@/lib/speech"
 import "./jarvis.css"
 
 type Area = "admin" | "employee" | "customer"
@@ -11,16 +12,11 @@ type Card = { id: string; summary: string; details: string[]; state: "open" | "b
 type Item = { role: "user" | "assistant"; text: string; cards?: Card[]; error?: boolean }
 
 const starters: Record<Area, string[]> = {
-  admin: ["Giv mig dagens briefing", "Hvordan går det på stederne den sidste måned?", "Hvem er ledig i morgen kl. 8–12?", "Hvilke fakturaer er ikke betalt?", "Lav en tjekliste til et kontor"],
+  admin: ["Giv mig dagens briefing", "Hvordan går det på stederne den sidste måned?", "Hvem er ledig i morgen kl. 8–12?", "Hvilke fakturaer er ikke betalt?", "Lav en tjekliste til et kontor", "Hvilke steder mangler en kontaktperson?"],
   employee: ["Hvornår skal jeg på arbejde næste gang?", "Hvad skal jeg vide om min næste vagt?", "Hvor mange timer har jeg denne måned?", "Er der ledige vagter?"],
   customer: ["Hvornår kommer I næste gang?", "Hvordan gik det sidste besøg?", "Har vi ubetalte fakturaer?", "Hvad kan vi bestille ekstra?"],
 }
 
-type Recognition = { lang: string; interimResults: boolean; continuous: boolean; start: () => void; stop: () => void; onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void) | null; onend: (() => void) | null; onerror: ((e: { error: string }) => void) | null }
-const speechApi = () => {
-  const w = window as unknown as { SpeechRecognition?: new () => Recognition; webkitSpeechRecognition?: new () => Recognition }
-  return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null
-}
 const plain = (t: string) => t.replace(/\*\*?|^#+\s*|^\s*[-*]\s+/gm, "").slice(0, 900)
 
 /** Floating assistant. Answers questions from the person's own data and proposes actions that must be approved. */

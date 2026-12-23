@@ -9,6 +9,7 @@ import { kr } from "@/lib/backend/quotes"
 import { addDays, copenhagenToIso, dayKey, formatTime, mondayOf, todayLocal, weekNumber } from "@/lib/time"
 import PushPrompt from "@/components/push-prompt"
 import { vapidPublicKey } from "@/lib/backend/push"
+import { loadTraffic, topSourcesOf } from "@/lib/backend/traffic"
 import { loadAttention } from "@/lib/backend/attention"
 import { closeEntry } from "./timer/actions"
 import { AreaChart, BarChart, Delta, Donut, HBars, Sparkline } from "@/components/charts"
@@ -54,9 +55,9 @@ export default async function AdminDashboard() {
   const weekStart = mondayOf(today)
   const eightWeeksAgo = addDays(weekStart, -7 * 7)
 
-  const [requests, views, quotes, leads, entries, mails, { shifts: todayShifts }, { staff }, openEntriesRes, openShiftsRes, invoicesRes, supplyRes, feedbackRes, attention] = await Promise.all([
+  const [requests, traffic, quotes, leads, entries, mails, { shifts: todayShifts }, { staff }, openEntriesRes, openShiftsRes, invoicesRes, supplyRes, feedbackRes, attention] = await Promise.all([
     db.from("contact_requests").select("id, name, company, created_at, status").eq("org_id", orgId).gte("created_at", since60).order("created_at", { ascending: false }).limit(2000),
-    db.from("page_views").select("path, referrer_host, visitor_hash, created_at").eq("org_id", orgId).gte("created_at", since60).limit(50000),
+    loadTraffic(orgId, 30),
     db.from("quotes").select("id, quote_number, status, total, billing, recipient_company, recipient_name, created_at, sent_at, viewed_at, accepted_at").eq("org_id", orgId).order("created_at", { ascending: false }).limit(1000),
     db.from("leads").select("id, status, value").eq("org_id", orgId).limit(5000),
     db.from("time_entries").select("employee_id, check_in_at, check_out_at").eq("org_id", orgId).gte("check_in_at", copenhagenToIso(eightWeeksAgo, "00:00")!).limit(10000),
@@ -76,7 +77,6 @@ export default async function AdminDashboard() {
   const overdueCount = unpaidInvoices.filter((i) => i.due_date && i.due_date < today).length
 
   const reqRows = requests.data ?? []
-  const viewRows = views.data ?? []
   const quoteRows = quotes.data ?? []
   const leadRows = leads.data ?? []
   const entryRows = entries.data ?? []
@@ -97,16 +97,11 @@ export default async function AdminDashboard() {
     return days.map((d) => m.get(d)!)
   }
   const reqSeries = perDay(reqRows)
-  const visitorSeries = (() => {
-    const m = new Map(days.map((d) => [d, new Set<string>()]))
-    for (const v of viewRows) { const k = dayKey(v.created_at); m.get(k)?.add(v.visitor_hash ?? v.created_at) }
-    return days.map((d) => m.get(d)!.size)
-  })()
+  const visitorSeries = days.map((d) => traffic.days[d]?.visitors ?? 0)
   const req30 = reqRows.filter((r) => inWindow(r.created_at, 30, 0)).length
   const reqPrev = reqRows.filter((r) => inWindow(r.created_at, 60, 30)).length
-  const uniq = (rows: typeof viewRows) => new Set(rows.map((r) => `${dayKey(r.created_at)}|${r.visitor_hash}`)).size
-  const vis30 = uniq(viewRows.filter((r) => inWindow(r.created_at, 30, 0)))
-  const visPrev = uniq(viewRows.filter((r) => inWindow(r.created_at, 60, 30)))
+  const vis30 = traffic.visitors
+  const visPrev = traffic.previous_visitors
 
   // --- quotes -----------------------------------------------------------------
   const monthly = (q: (typeof quoteRows)[number]) => (q.billing === "one_time" ? 0 : Number(q.total ?? 0))
@@ -149,14 +144,8 @@ export default async function AdminDashboard() {
   const openLeads = leadRows.filter((l) => !["won", "lost"].includes(String(l.status))).length
 
   // --- top pages & sources ----------------------------------------------------
-  const recentViews = viewRows.filter((r) => inWindow(r.created_at, 30, 0))
-  const count = (key: (r: (typeof viewRows)[number]) => string | null) => {
-    const m = new Map<string, number>()
-    for (const r of recentViews) { const k = key(r); if (k) m.set(k, (m.get(k) ?? 0) + 1) }
-    return [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([label, value]) => ({ label, value }))
-  }
-  const topPages = count((r) => (r.path.startsWith("/t/") ? "/t/… (tilbud)" : r.path))
-  const topSources = count((r) => r.referrer_host ?? "Direkte")
+  const topPages = traffic.paths.slice(0, 5)
+  const topSources = topSourcesOf(traffic, 5)
 
   // --- activity feed ----------------------------------------------------------
   const activity: Activity[] = [

@@ -21,7 +21,7 @@ export default async function JarvisPage({ searchParams }: { searchParams: Promi
   const ids = [...new Set((actions ?? []).map((a) => String(a.user_id)))]
   const { data: people } = ids.length ? await db.from("profiles").select("id, full_name").in("id", ids) : { data: [] }
   const name = new Map((people ?? []).map((p) => [String(p.id), (p.full_name as string | null) ?? "Ukendt"]))
-  const spent = usage.reduce((t, u) => t + Number(u.cost_usd), 0)
+  const spent = usage.cost
   const usd = (n: number) => `${n.toLocaleString("da-DK", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USD`
 
   return (
@@ -30,7 +30,7 @@ export default async function JarvisPage({ searchParams }: { searchParams: Promi
       {sp.gemt && <p className="admin-notice is-ok" role="status">Indstillingerne er gemt.</p>}
       {sp.fejl && <p className="admin-notice is-error" role="alert">Indstillingerne blev ikke gemt. Prøv igen.</p>}
       <div className="crm-kpis">
-        <div className="crm-kpi"><div className="crm-kpi-top"><span>Spørgsmål denne måned</span></div><div className="crm-kpi-row"><strong>{usage.length}</strong></div><div className="crm-kpi-foot"><small>{["admin", "employee", "customer"].map((a) => `${areaLabel[a]} ${usage.filter((u) => u.area === a).length}`).join(" · ")}</small></div></div>
+        <div className="crm-kpi"><div className="crm-kpi-top"><span>Spørgsmål denne måned</span></div><div className="crm-kpi-row"><strong>{usage.admin + usage.employee + usage.customer}</strong></div><div className="crm-kpi-foot"><small>{(["admin", "employee", "customer"] as const).map((a) => `${areaLabel[a]} ${usage[a]}`).join(" · ")}</small></div></div>
         <div className="crm-kpi"><div className="crm-kpi-top"><span>Forbrug denne måned</span></div><div className="crm-kpi-row"><strong>{usd(spent)}</strong></div><div className="crm-kpi-foot"><small>Grænse {usd(s.monthly_usd_limit)}</small></div></div>
       </div>
       <div className="crm-pairs" style={{ marginTop: 14 }}>

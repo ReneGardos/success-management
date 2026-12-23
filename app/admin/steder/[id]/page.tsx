@@ -3,20 +3,24 @@ import { notFound } from "next/navigation"
 import { ArrowLeft, Download, MapPin } from "lucide-react"
 import { requireRolePage } from "@/lib/auth-guard"
 import { createAdminClient } from "@/lib/supabase/admin"
-import { mapsLink } from "@/lib/geo"
+import { mapsLink, metres } from "@/lib/geo"
+import { loadPlaces, nearest } from "@/lib/backend/locations"
+import { EDITABLE, FIELD_LABELS, type PropertyData } from "@/lib/property"
+import PropertyFacts from "@/components/property-facts"
+import { refreshProperty, saveProperty } from "../actions"
 import { productStatusLabels } from "@/lib/backend/reports"
 import { standardChecklists } from "@/lib/standard-checklists"
 import { addTask, applyChecklist, deleteChecklistTemplate, importTasksFromQuote, saveChecklistTemplate, updateTask } from "./actions"
 
 export const dynamic = "force-dynamic"
 
-export default async function LocationDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ hentet?: string; fejl?: string; skabelon?: string }> }) {
+export default async function LocationDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ hentet?: string; fejl?: string; skabelon?: string; oprettet?: string; ejendom?: string }> }) {
   const { id } = await params
   const { org } = await requireRolePage(["admin"], `/admin/steder/${id}`)
   const sp = await searchParams
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound()
   const db = createAdminClient()
-  const { data: loc } = await db.from("locations").select("id, name, address, access_notes, customer:customers(id, name, company)").eq("org_id", org.id).eq("id", id).maybeSingle()
+  const { data: loc } = await db.from("locations").select("id, name, address, access_notes, lat, lng, contact_name, door_code, key_info, boundary_source, property_data, customer:customers(id, name, company)").eq("org_id", org.id).eq("id", id).maybeSingle()
   if (!loc) notFound()
   const [{ data: tasks }, { data: stock }, { data: reports }] = await Promise.all([
     db.from("location_tasks").select("id, label, area, position, requires_photo").eq("org_id", org.id).eq("location_id", id).order("position"),
@@ -38,6 +42,22 @@ export default async function LocationDetail({ params, searchParams }: { params:
   const sources = (otherLocs ?? []).filter((l) => otherCount.get(String(l.id)))
   const cust = loc.customer as unknown as { id: string; name: string; company: string | null } | null
 
+  const property = (loc.property_data ?? {}) as PropertyData
+  const [places, { count: planned }] = await Promise.all([
+    loc.lat !== null && loc.lng !== null ? loadPlaces(org.id, true).catch(() => []) : [],
+    db.from("jobs").select("id", { count: "exact", head: true }).eq("org_id", org.id).eq("location_id", id).neq("status", "cancelled").gte("scheduled_start", new Date().toISOString()),
+  ])
+  const near = loc.lat !== null && loc.lng !== null ? nearest(places, { lat: loc.lat, lng: loc.lng }, 25000, id).slice(0, 5) : []
+  const todo = [
+    !cust && { label: "Vælg kunden, så besøg og rapporter vises i kundeportalen", href: "/admin/steder" },
+    !loc.contact_name && { label: "Skriv en kontaktperson", href: "/admin/steder" },
+    !(loc.door_code || loc.key_info || loc.access_notes) && { label: "Skriv, hvordan man kommer ind", href: "/admin/steder" },
+    !loc.boundary_source && { label: "Vælg området på kortet, hvor man må tjekke ind", href: "/admin/steder" },
+    !tasks?.length && { label: "Vælg en tjekliste", href: "#tjekliste" },
+    !planned && { label: "Læg den første vagt, og vælg medarbejder", href: "/admin/vagtplan" },
+    !cust && { label: "Lav et tilbud eller en aftale", href: "/admin/tilbud" },
+  ].filter((t): t is { label: string; href: string } => Boolean(t))
+
   return (
     <main className="admin-shell crm">
       <Link href="/admin/steder" className="crm-back"><ArrowLeft className="size-4" /> Steder</Link>
@@ -48,11 +68,33 @@ export default async function LocationDetail({ params, searchParams }: { params:
           <form action={importTasksFromQuote}><input type="hidden" name="location_id" value={loc.id} /><button className="crm-btn crm-btn-primary" type="submit"><Download className="size-4" /> Hent opgaver fra tilbud</button></form>
         </div>
       </header>
+      {sp.oprettet && <p className="admin-notice is-ok" role="status">Stedet er oprettet.{tasks?.length ? ` ${tasks.length} opgaver er lagt på tjeklisten.` : ""}</p>}
+      {sp.ejendom && <p className={`admin-notice ${sp.ejendom === "ok" ? "is-ok" : ""}`} role="status">{sp.ejendom === "ok" ? "Ejendomsoplysningerne er opdateret." : sp.ejendom.slice(0, 300)}</p>}
       {sp.hentet && <p className="admin-notice is-ok" role="status">{sp.hentet} opgaver lagt på tjeklisten.</p>}
       {sp.skabelon && <p className="admin-notice is-ok" role="status">Skabelonen “{sp.skabelon}” er gemt og kan bruges på alle steder.</p>}
       {sp.fejl && <p className="admin-notice is-error" role="alert">{sp.fejl}</p>}
 
-      <div className="crm-pairs">
+      <div className="crm-pairs" style={{ marginBottom: 14 }}>
+        <article className="crm-card">
+          <header className="crm-card-head"><div><h2>Ejendom</h2></div><form action={refreshProperty}><input type="hidden" name="id" value={loc.id} /><button className="crm-btn" type="submit">{Object.keys(property).length ? "Hent igen" : "Hent oplysninger"}</button></form></header>
+          {Object.keys(property).length ? <PropertyFacts data={property} /> : <p className="crm-empty">Der er ikke hentet oplysninger om ejendommen endnu.</p>}
+          <details style={{ marginTop: 12 }}>
+            <summary style={{ cursor: "pointer" }}>Ret oplysningerne</summary>
+            <form action={saveProperty} className="admin-form-grid" style={{ marginTop: 10 }}>
+              <input type="hidden" name="id" value={loc.id} />
+              {EDITABLE.map((k) => <label key={k}>{FIELD_LABELS[k]}{k.endsWith("_m2") ? " (m²)" : ""}<input name={k} defaultValue={property[k]?.value ?? ""} inputMode={k === "building_type" ? undefined : "numeric"} /></label>)}
+              <div className="admin-form-actions span-2"><button type="submit" className="admin-primary">Gem rettelser</button></div>
+            </form>
+          </details>
+        </article>
+        <article className="crm-card">
+          <header className="crm-card-head"><div><h2>Næste skridt</h2></div></header>
+          {todo.length ? <ul className="crm-list">{todo.map((t) => <li key={t.label}><Link href={t.href}>{t.label}</Link></li>)}</ul> : <p className="crm-empty">Stedet er klar.</p>}
+          {near.length > 0 && <><h3 className="crm-sub-title" style={{ marginTop: 16 }}>Steder i nærheden</h3><ul className="crm-list">{near.map((n) => <li key={n.id}><Link href={`/admin/steder/${n.id}`}>{n.name}</Link><small>{metres(n.metres)}</small></li>)}</ul></>}
+        </article>
+      </div>
+
+      <div className="crm-pairs" id="tjekliste">
         <article className="crm-card">
           <header className="crm-card-head"><div><h2>Tjekliste</h2><p>Gennemgås af medarbejderen, før der kan tjekkes ud</p></div></header>
           <ul className="crm-list">

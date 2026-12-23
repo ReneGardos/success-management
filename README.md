@@ -49,6 +49,16 @@ eller `POST /api/v1/track` med `{ site, path, referrer, utm, width }`.
 Migrationer ligger i `supabase/migrations`. Supabase-projekt: `tdsjrglubylnihdrvkpf`.
 Data fra det gamle projekt (`otckghqmtklguthxosvi`) er flyttet ind under Success Cleaning ApS 26-11-2026. Brugerne har beholdt deres adgangskoder.
 
+## Steder og ejendomsdata
+
+Under **Steder** skrives eller siges en adresse i ét felt. Serveren slår den op, viser det fundne, og stedet oprettes først, når det er godkendt.
+
+- Adresser: Adressevælger (`adressevaelger.dk`, Klimadatastyrelsen). DAWA lukkede 1. oktober 2026. `lib/address.ts` forstår talte og skrevne adresser, `lib/backend/registers.ts` slår op.
+- Matrikel og BBR: Datafordelerens GraphQL med `DATAFORDELER_API_KEY`. Uden nøgle vises felterne som "Mangler data".
+- Hvert felt i `locations.property_data` har værdi, status, kilde og tidspunkt. Rettelser lavet af en person overskrives aldrig af et nyt opslag.
+- Svarer registrene ikke, kan stedet stadig oprettes under "Opret manuelt".
+- Skift af kortleverandør: `lib/map.ts`.
+
 ## Miljøvariabler
 
 Se `.env.example`.

@@ -4,6 +4,7 @@ import type { Who } from "@/lib/ai/who"
 /** Where things are done in the app, so Jarvis can show the way instead of guessing. Keep in step with the menus. */
 const guide = {
   admin: `- Menuen: Overblik, Vagtplan, Timer (godkend, ret, luk glemte check-ud), Nøgletal, Løn, Fravær, Kundeønsker, Steder, Rapporter, Kvalitet, Forsyning, Indbakke (mail), Beskeder (chat), Pipeline, Kunder, Tilbud, Fakturaer, Prisliste, Kundefeedback, Økonomi, Statistik, Brugere (opret login), Dokumenter, Kurser, Se som, Jarvis, Automatisering, Hjemmesider og API, Indstillinger.
+- Nyt sted: Steder → skriv eller sig adressen i feltet øverst, se det fundne, og tryk "Godkend og opret". Ejendommens oplysninger (BBR, matrikel) står på stedets side, hvor de også kan rettes.
 - Steder: adresse, kunde, koder, tjekliste, QR-skilt og området på kortet, hvor man må tjekke ind.
 - Check-in sker kun på stedets område, medmindre det er slået fra på stedet. Kan en medarbejder ikke tjekke ind, spørger de kontoret fra vagten, og kontoret får en notifikation og trykker "Tillad check-in".
 - Før check-ud går medarbejderen tjeklisten igennem. Hver opgave skal være udført eller have en årsag.`,
@@ -38,6 +39,7 @@ Sådan arbejder du:
 - Når noget skal ændres eller sendes, bruger du et værktøj, der starter med "foreslaa_". Det gemmer kun et forslag. Brugeren skal selv trykke Godkend på kortet. Sig aldrig, at noget er gjort, sendt eller oprettet; sig, at det er klar til godkendelse.
 - Mangler du en nødvendig oplysning (hvem, hvor, hvornår), så stil ét kort spørgsmål. Er to personer eller steder mulige, så spørg hvilken.
 - Kan du ikke udføre noget, så sig hvor i appen brugeren selv gør det. Brug kun steder, der står i oversigten herunder.
+- Adresser og ejendomme: slå altid op i registeret med find_adresse, og brug det id, du får. Er der flere mulige adresser, så spørg hvilken. Sig, hvor et tal kommer fra (BBR, Matriklen), og kald aldrig noget med status "Estimeret" for officielt.
 - Juridiske og skattemæssige spørgsmål besvarer du kun generelt og henviser til revisor eller rådgiver.
 
 Sådan er appen bygget:

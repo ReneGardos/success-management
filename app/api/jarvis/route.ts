@@ -4,7 +4,7 @@ import { AiError, askModel, MODEL_FAST, MODEL_SMART, type Msg } from "@/lib/ai/g
 import { cleanHistory, parseArgs, str } from "@/lib/ai/schema"
 import { basics } from "@/lib/ai/basics"
 import { systemPrompt } from "@/lib/ai/prompt"
-import { runTool, stepLabels, toolsFor, type Proposal } from "@/lib/ai/tools"
+import { proposeFromText, runTool, stepLabels, toolsFor, type Proposal } from "@/lib/ai/tools"
 import { aiOn, loadAiSettings, monthUsage, whoAsks, type Who } from "@/lib/ai/who"
 
 export const dynamic = "force-dynamic"
@@ -23,11 +23,11 @@ export async function POST(request: Request) {
   const history = cleanHistory(body?.messages)
   if (!history.length) return say("Skriv et spørgsmål.", 400)
 
-  const [settings, usage] = await Promise.all([loadAiSettings(w.org.id), monthUsage(w.org.id)])
+  const [settings, usage] = await Promise.all([loadAiSettings(w.org.id), monthUsage(w.org.id, w.ctx.user.id).catch((e) => { console.error("[jarvis]", e); return null })])
   if (!aiOn(settings, w.area)) return say("Jarvis er slået fra her.", 403)
-  if (usage.reduce((t, u) => t + Number(u.cost_usd), 0) >= settings.monthly_usd_limit) return say(w.area === "admin" ? "Jarvis har nået månedens beløbsgrænse. Den kan hæves under Jarvis i menuen." : "Jarvis holder pause resten af måneden. Skriv til kontoret i stedet.", 429)
-  const dayAgo = new Date(Date.now() - 86400000).toISOString()
-  if (usage.filter((u) => u.user_id === w.ctx.user.id && u.created_at > dayAgo).length >= PER_USER_DAY[w.area]) return say("Du har spurgt Jarvis rigtig mange gange i dag. Prøv igen i morgen.", 429)
+  if (!usage) return say("Jarvis kan ikke læse månedens forbrug lige nu. Prøv igen om lidt.", 503)
+  if (usage.cost >= settings.monthly_usd_limit) return say(w.area === "admin" ? "Jarvis har nået månedens beløbsgrænse. Den kan hæves under Jarvis i menuen." : "Jarvis holder pause resten af måneden. Skriv til kontoret i stedet.", 429)
+  if (usage.user_day >= PER_USER_DAY[w.area]) return say("Du har spurgt Jarvis rigtig mange gange i dag. Prøv igen i morgen.", 429)
 
   const page = str(body?.page, 80).replace(/[^\w/æøå-]/gi, "")
   const messages: Msg[] = [{ role: "system", content: systemPrompt(w, settings.house_rules, page) }, ...history]
@@ -69,6 +69,9 @@ export async function POST(request: Request) {
           : deadline.aborted ? "Det tog for lang tid. Prøv med et mere afgrænset spørgsmål." : "Noget gik galt. Prøv igen."
         // The model is out of reach: still give the facts, taken straight from the database.
         if (e instanceof AiError && e.code !== "other" && !proposals) {
+          // "Tilføj Danmarksgade 31, 7430 Ikast" needs no language model: the address register is enough.
+          const added = w.area === "admin" ? await proposeFromText(history[history.length - 1].content, w).catch(() => null) : null
+          if (added) { if (added.proposal) send({ t: "proposal", proposal: added.proposal }); send({ t: "text", text: added.text }); return }
           const facts = await basics(w).catch(() => "")
           if (facts) send({ t: "text", text: `${facts}\n\n*${w.area === "admin" ? msg : "Jeg kan ikke svare på spørgsmål lige nu"}${w.area === "admin" ? " Derfor viser jeg kun det vigtigste fra jeres data." : ". Skriv til kontoret under Beskeder."}*` })
           if (facts) return

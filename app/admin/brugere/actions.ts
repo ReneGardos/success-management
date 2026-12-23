@@ -65,7 +65,7 @@ async function findUserByEmail(email: string) {
 }
 
 export async function inviteUser(formData: FormData) {
-  const { org } = await requireRoleAction(["admin"])
+  const { org, user, orgRole } = await requireRoleAction(["admin"])
   const parsed = inviteSchema.safeParse(Object.fromEntries(formData))
   if (!parsed.success) fail(parsed.error!.issues[0]?.message ?? "Tjek felterne")
   const { email, name, phone, role, job_title } = parsed.data!
@@ -78,6 +78,10 @@ export async function inviteUser(formData: FormData) {
   if (existing) {
     // Same login across organizations: just add a membership and tell them.
     userId = existing.id
+    // Inviting somebody again must not be a way around the rules for changing roles.
+    const { data: current } = await db.from("memberships").select("role").eq("org_id", org.id).eq("user_id", userId).maybeSingle()
+    if (current && userId === user.id) fail("Du er allerede medlem.")
+    if (current?.role === "owner" && orgRole !== "owner") fail("Kun en ejer kan ændre en ejers rolle.")
     link = `${appUrl()}/auth/login?next=${encodeURIComponent(`/vaelg-virksomhed?org=${org.id}&next=${next}`)}`
   } else {
     // Generate the link ourselves and send it via Resend in the organization's branding.
