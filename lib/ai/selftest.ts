@@ -5,7 +5,7 @@ import { todayLocal } from "@/lib/time"
 import type { Area } from "@/lib/ai/schema"
 import type { Who } from "@/lib/ai/who"
 
-const args: Record<string, () => Record<string, unknown>> = { ledige_medarbejdere: () => ({ date: todayLocal(), start: "08:00", end: "12:00" }) }
+const args: Record<string, () => Record<string, unknown>> = { ledige_medarbejdere: () => ({ date: todayLocal(), start: "08:00", end: "12:00" }), find_adresse: () => ({ text: "Danmarksgade 31, 7430 Ikast" }), ejendom: () => ({ address_id: "0a3f5092-0368-32b8-e044-0003ba298018" }), steder_i_naerheden: () => ({ address_id: "0a3f5092-0368-32b8-e044-0003ba298018" }) }
 
 /** Runs the read-only lookups per organization and area. Returns names, status and size only – never content. */
 export async function selfTest(orgIds: string[]) {
