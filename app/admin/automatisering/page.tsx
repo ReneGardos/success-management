@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { Bell, CalendarClock, FileClock, Mail, Play, Receipt, Repeat, Zap } from "lucide-react"
+import { Bell, CalendarClock, FileClock, Mail, Play, Receipt, Repeat, Trash2, Zap } from "lucide-react"
 import { requireRolePage } from "@/lib/auth-guard"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { loadAutomation } from "@/lib/backend/automation"
@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic"
 export const metadata = { title: "Automatisering" }
 
 const weekdays = ["Mandag", "Tirsdag", "Onsdag", "Torsdag", "Fredag", "Lørdag", "Søndag"]
-const kindIcon: Record<string, typeof Zap> = { invoice: Receipt, reminder: FileClock, followup: Mail, nudge: Bell, digest: CalendarClock, error: Zap }
+const kindIcon: Record<string, typeof Zap> = { invoice: Receipt, reminder: FileClock, followup: Mail, nudge: Bell, digest: CalendarClock, cleanup: Trash2, error: Zap }
 
 export default async function AutomationPage({ searchParams }: { searchParams: Promise<{ gemt?: string; koert?: string }> }) {
   const { org } = await requireRolePage(["admin"], "/admin/automatisering")
@@ -30,6 +30,7 @@ export default async function AutomationPage({ searchParams }: { searchParams: P
   const monthlyOf = (q: NonNullable<typeof agreements>[number]) => splitTotals(((lines ?? []).filter((l) => l.quote_id === q.id).map((l) => ({ ...l, quantity: Number(l.quantity), unit_price: Number(l.unit_price) }))) as QuoteLine[], Number(q.vat_rate ?? 25), q.billing).monthly.subtotal
   const mrr = (agreements ?? []).filter((q) => q.auto_invoice).reduce((t, q) => t + monthlyOf(q), 0)
   const day = (n: number) => <select name="invoice_day" defaultValue={n}>{Array.from({ length: 28 }, (_, i) => <option key={i + 1} value={i + 1}>{i + 1}.</option>)}</select>
+  const keepSelect = (name: string, value: number | null) => <select name={name} defaultValue={value ?? ""}><option value="">Slet ikke</option>{[...new Set([3, 6, 12, 24, 36, 60, ...(value ? [value] : [])])].sort((a, b) => a - b).map((m) => <option key={m} value={m}>Slet efter {m} måneder</option>)}</select>
   return (
     <main className="admin-shell crm">
       <header className="crm-head">
@@ -71,6 +72,13 @@ export default async function AutomationPage({ searchParams }: { searchParams: P
             <label className="au-check"><input type="checkbox" name="employee_morning" defaultChecked={s.employee_morning} /> Morgenbesked til medarbejdere om dagens vagter</label>
             <label className="au-check"><input type="checkbox" name="customer_visit_reminder" defaultChecked={s.customer_visit_reminder} /> Kunder får besked dagen før et besøg</label>
             <label className="au-check"><input type="checkbox" name="report_reminder" defaultChecked={s.report_reminder} /> Påmind om manglende rapporter</label>
+          </div>
+        </article>
+        <article className="crm-card au-card au-wide">
+          <header><Trash2 className="size-5" /><div><h2>Slet gamle data</h2><p>Sletter automatisk hver nat. Det kan ikke fortrydes. Tid, afstand og om man var på stedet beholdes til løn og nøgletal.</p></div></header>
+          <div className="au-fields au-3">
+            <label>GPS-positioner fra check-in{keepSelect("gps_keep_months", s.gps_keep_months)}</label>
+            <label>Besøgsstatistik fra hjemmesiden{keepSelect("stats_keep_months", s.stats_keep_months)}</label>
           </div>
         </article>
         <div className="au-save"><button type="submit" className="crm-btn crm-btn-primary">Gem automatisering</button></div>

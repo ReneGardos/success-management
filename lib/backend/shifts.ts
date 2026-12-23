@@ -1,7 +1,7 @@
 import { createAdminClient } from "@/lib/supabase/admin"
 import type { Boundary } from "@/lib/parcel"
 
-export type Location = { id: string; name: string; address: string; lat: number | null; lng: number | null; radius_m: number; contact_name: string | null; contact_phone: string | null; access_notes: string | null; door_code?: string | null; alarm_code?: string | null; key_info?: string | null; parking_info?: string | null; instructions?: string | null; require_gps?: boolean; checkout_checklist?: boolean; position_source?: string | null; boundary?: Boundary | null; boundary_source?: string | null; boundary_label?: string | null; property_data?: unknown; customer_id?: string | null; active: boolean }
+export type Location = { id: string; name: string; address: string; lat: number | null; lng: number | null; radius_m: number; contact_name: string | null; contact_phone: string | null; access_notes: string | null; door_code?: string | null; alarm_code?: string | null; key_info?: string | null; parking_info?: string | null; instructions?: string | null; require_gps?: boolean; checkout_checklist?: boolean; position_source?: string | null; boundary?: Boundary | null; boundary_source?: string | null; boundary_label?: string | null; property_data?: unknown; billing_unit?: "visit" | "hour" | null; billing_price?: number | string | null; billing_from?: string | null; customer_id?: string | null; active: boolean }
 export type Shift = {
   id: string
   title: string | null
@@ -26,7 +26,7 @@ export type Shift = {
 /** Door and alarm codes never travel with shift lists; only flags say whether there is one (the code is fetched on tap and logged). */
 function hideCodes(loc: Location | null): Location | null {
   if (!loc) return null
-  return { ...loc, property_data: undefined, door_code: loc.door_code ? "•" : null, alarm_code: loc.alarm_code ? "•" : null }
+  return { ...loc, property_data: undefined, billing_price: undefined, door_code: loc.door_code ? "•" : null, alarm_code: loc.alarm_code ? "•" : null }
 }
 
 export async function loadShifts(orgId: string, fromIso: string, toIso: string, opts: { onlyIds?: string[]; onlyOpen?: boolean } = {}) {

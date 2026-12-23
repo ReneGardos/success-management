@@ -5,7 +5,9 @@ import { createAdminClient } from "@/lib/supabase/admin"
 import { kr } from "@/lib/backend/quotes"
 import { displayStatus, invoiceNo, invoiceStatusLabels } from "@/lib/backend/invoices"
 import { BarChart } from "@/components/charts"
-import { createInvoice } from "./actions"
+import { loadBillable } from "@/lib/backend/billing"
+import { dateList } from "@/lib/billing"
+import { createInvoice, invoiceFromVisits } from "./actions"
 
 export const dynamic = "force-dynamic"
 export const metadata = { title: "Fakturaer" }
@@ -18,9 +20,10 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
   const { org } = await requireRolePage(["admin"], "/admin/fakturaer")
   const { vis = "alle", fejl, slettet } = await searchParams
   const db = createAdminClient()
-  const [{ data, error }, { data: customers }] = await Promise.all([
+  const [{ data, error }, { data: customers }, billable] = await Promise.all([
     db.from("invoices").select("id, invoice_number, credit_of, status, title, recipient_company, recipient_name, total, issue_date, due_date, paid_at, sent_at").eq("org_id", org.id).order("created_at", { ascending: false }).limit(1000),
     db.from("customers").select("id, name, company").eq("org_id", org.id).order("name").limit(500),
+    loadBillable(org.id).catch((e) => { console.error("[billing]", e); return null }),
   ])
   const all = ((data ?? []) as Row[]).map((r) => ({ ...r, total: Number(r.total), shown: displayStatus(r as unknown as Parameters<typeof displayStatus>[0]) }))
   const rows = vis === "alle" ? all : all.filter((r) => r.shown === vis || (vis === "sent" && r.shown === "overdue"))
@@ -63,6 +66,24 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
         <div className="crm-kpi"><div className="crm-kpi-top"><span>Betalt denne måned</span></div><div className="crm-kpi-row"><strong>{kr(paidThisMonth).replace(",00 kr.", " kr.")}</strong></div><div className="crm-kpi-foot"><small>inkl. moms</small></div></div>
         <div className="crm-kpi"><div className="crm-kpi-top"><span>Faktureret · 6 mdr.</span></div><div className="crm-kpi-row"><strong>{kr(perMonth.reduce((a, b) => a + b, 0)).replace(",00 kr.", " kr.")}</strong></div><div className="crm-kpi-foot"><small>inkl. moms, netto efter kreditnotaer</small></div></div>
       </section>
+
+      <article className="crm-card" style={{ marginBottom: 14 }}>
+        <header className="crm-card-head"><div><h2>Klar til fakturering</h2><p>Udførte besøg, der ikke er på en faktura endnu. Du får en kladde, som du selv tjekker og sender.</p></div></header>
+        {billable === null ? <p className="crm-empty">Besøgene kunne ikke hentes. Genindlæs siden.</p> : billable.length ? (
+          <ul className="crm-list">
+            {billable.map((g) => (
+              <li key={g.customerId}>
+                <span>
+                  <strong>{g.customer}</strong>{g.visits.length > 0 && ` · ${kr(g.subtotal)} ekskl. moms`}<br />
+                  <small>{g.visits.length > 0 ? `${g.visits.length} besøg: ${dateList(g.visits.map((v) => v.start))}` : "Intet klar endnu"}{g.waiting > 0 && <> · {g.waiting} venter på <Link href="/admin/timer?periode=maaned">godkendte timer</Link></>}</small>
+                  {g.fixed && <><br /><small className="is-warn">Kunden har også en fast aftale. Tjek, at besøgene ikke er med i den.</small></>}
+                </span>
+                {g.visits.length > 0 && <form action={invoiceFromVisits}><input type="hidden" name="customer_id" value={g.customerId} /><button type="submit" className="crm-btn">Lav kladde</button></form>}
+              </li>
+            ))}
+          </ul>
+        ) : <p className="crm-empty">Intet at fakturere. Sæt kunde og pris på et sted under <Link href="/admin/steder">Steder</Link>, så kommer udførte besøg frem her.</p>}
+      </article>
 
       <article className="crm-card">
         <header className="crm-card-head"><div><h2>Faktureret pr. måned</h2><p>Inkl. moms</p></div></header>

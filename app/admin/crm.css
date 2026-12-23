@@ -760,3 +760,4 @@ button.mv-dot::after { content: ""; position: absolute; inset: -14px; }
   .pf > div { grid-template-columns: 108px minmax(0, 1fr); }
   .al-acts .admin-primary { flex: 1; }
 }
+.crm-list small.is-warn { color: #B54708; }

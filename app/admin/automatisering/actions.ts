@@ -8,6 +8,8 @@ import { runAutomation } from "@/lib/backend/automation"
 
 const int = (fd: FormData, k: string, min: number, max: number, d: number) => { const n = Math.round(Number(fd.get(k))); return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : d }
 
+const keep = (fd: FormData, k: string) => (Number(fd.get(k)) >= 3 ? int(fd, k, 3, 60, 12) : null)
+
 export async function saveAutomation(formData: FormData) {
   const { org } = await requireRoleAction(["admin"])
   const on = (k: string) => formData.get(k) === "on"
@@ -18,6 +20,7 @@ export async function saveAutomation(formData: FormData) {
     quote_followup: on("quote_followup"), followup_after_days: int(formData, "followup_after_days", 1, 30, 4),
     weekly_digest: on("weekly_digest"), digest_weekday: int(formData, "digest_weekday", 1, 7, 1),
     employee_morning: on("employee_morning"), customer_visit_reminder: on("customer_visit_reminder"), report_reminder: on("report_reminder"),
+    gps_keep_months: keep(formData, "gps_keep_months"), stats_keep_months: keep(formData, "stats_keep_months"),
     updated_at: new Date().toISOString(),
   }, { onConflict: "org_id" })
   revalidatePath("/admin/automatisering")

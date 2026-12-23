@@ -128,7 +128,7 @@ export default async function ShiftPlanPage({ searchParams }: { searchParams: Pr
         <section className="vp-kpis">
           <div><small>Vagter</small><strong>{visibleShifts.filter((s) => s.status !== "cancelled").length}</strong></div>
           <div><small>Planlagte timer</small><strong>{Math.round(totalHours)}</strong></div>
-          <div className={understaffed ? "is-warn" : ""}><small>Mangler folk</small><strong>{understaffed}</strong></div>
+          <div className={understaffed ? "is-warn" : ""}><small>Mangler folk</small><strong>{understaffed}</strong>{understaffed > 0 && <Link href="/admin/vagtplan/forslag" className="crm-link">Se forslag</Link>}</div>
           <div><small>Ledige pladser</small><strong>{openSlots}</strong></div>
           <div><small>Fravær</small><strong>{(absences ?? []).filter((a) => a.status === "approved").length}</strong></div>
           <div className={inNow ? "is-live" : ""}><small>Tjekket ind nu</small><strong>{inNow}</strong></div>
@@ -172,7 +172,7 @@ export default async function ShiftPlanPage({ searchParams }: { searchParams: Pr
                     {selected.series_id && <button type="submit" name="scope" value="series" className="vp-chip-series" title="Fjern fra denne og alle senere i serien">hele serien</button>}
                   </form>
                 ))}
-                {!on.length && <span className="vp-staff-empty">Ingen er sat på endnu.</span>}
+                {!on.length && <span className="vp-staff-empty">Ingen er sat på endnu. <Link href="/admin/vagtplan/forslag">Se forslag</Link></span>}
               </div>
               {off.length > 0 && <p className="vp-staff-label">Tilføj</p>}
               <div className="vp-staff-row">
