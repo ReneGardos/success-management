@@ -1,4 +1,6 @@
 import { createAdminClient } from "@/lib/supabase/admin"
+import { loadBillable } from "@/lib/backend/billing"
+import { repeats } from "@/lib/insights"
 import { loadOpenEntries } from "@/lib/backend/attendance"
 import { metres, wasInside } from "@/lib/geo"
 import { addDays, copenhagenToIso, dayKey, todayLocal } from "@/lib/time"
@@ -98,6 +100,17 @@ export async function loadAttention(orgId: string): Promise<Attention[]> {
     const missing = [l.lat === null ? "GPS-position" : !l.boundary_source ? "grund på kortet" : "", !l.customer_id ? "kunde" : "", !l.door_code && !l.key_info && !l.access_notes ? "kode/adgang" : "", !withTasks.has(String(l.id)) ? "tjekliste" : ""].filter(Boolean)
     if (missing.length) out.push({ key: `loc-${l.id}`, tone: "info", title: `${l.name}: mangler ${missing.join(", ")}`, sub: "Medarbejderne ser det på vagten", href: missing.includes("tjekliste") && missing.length === 1 ? `/admin/steder/${l.id}` : "/admin/steder" })
   }
+  // 8) Completed visits from earlier months that are not on an invoice
+  const month = todayLocal().slice(0, 7)
+  const billable = await loadBillable(orgId).catch(() => [])
+  const late = billable.filter((g) => g.visits.some((v) => dayKey(v.start).slice(0, 7) < month))
+  if (late.length) out.push({ key: "bill", tone: "warn", title: `${late.length === 1 ? late[0].customer : `${late.length} kunder`} kan faktureres for sidste måned`, sub: `${late.reduce((t, g) => t + g.visits.length, 0)} udførte besøg er ikke på en faktura`, href: "/admin/fakturaer" })
+
+  // 9) The same task left undone again and again at the same location
+  const { data: undone } = await db.from("cleaning_report_items").select("label, report:cleaning_reports!inner(location_id, created_at, status, location:locations(name))").eq("org_id", orgId).eq("done", false).eq("report.status", "submitted").gte("report.created_at", new Date(Date.now() - 30 * 86400000).toISOString()).limit(1000)
+  for (const r of repeats((undone ?? []).map((u) => { const rep = u.report as unknown as { location_id: string | null; location: { name: string } | null }; return { label: String(u.label), locationId: rep.location_id, place: rep.location?.name ?? "Sted" } })).slice(0, 3))
+    out.push({ key: `rep-${r.locationId}-${r.label}`, tone: "warn", title: `“${r.label}” er ikke lavet ${r.count} gange på ${r.place}`, sub: "De sidste 30 dage. Tal med medarbejderen, eller ret tjeklisten.", href: `/admin/steder/${r.locationId}` })
+
   const order = { bad: 0, warn: 1, info: 2 }
   return out.sort((a, b) => order[a.tone] - order[b.tone]).slice(0, 14)
 }

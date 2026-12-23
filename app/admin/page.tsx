@@ -55,7 +55,14 @@ export default async function AdminDashboard() {
   const weekStart = mondayOf(today)
   const eightWeeksAgo = addDays(weekStart, -7 * 7)
 
-  const [requests, traffic, quotes, leads, entries, mails, { shifts: todayShifts }, { staff }, openEntriesRes, openShiftsRes, invoicesRes, supplyRes, feedbackRes, attention] = await Promise.all([
+  const since30 = new Date(now - 30 * DAY).toISOString()
+  const [ops, requests, traffic, quotes, leads, entries, mails, { shifts: todayShifts }, { staff }, openEntriesRes, openShiftsRes, invoicesRes, supplyRes, feedbackRes, attention] = await Promise.all([
+    Promise.all([
+      db.from("locations").select("id, lat, customer_id, contact_name").eq("org_id", orgId).eq("active", true).limit(1000),
+      db.from("automation_runs").select("kind, summary, created_at").eq("org_id", orgId).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+      db.from("automation_runs").select("id", { count: "exact", head: true }).eq("org_id", orgId).eq("kind", "error").gte("created_at", since30),
+      db.from("cleaning_reports").select("customer_rating").eq("org_id", orgId).not("customer_rating", "is", null).gte("rated_at", since30).limit(500),
+    ]),
     db.from("contact_requests").select("id, name, company, created_at, status").eq("org_id", orgId).gte("created_at", since60).order("created_at", { ascending: false }).limit(2000),
     loadTraffic(orgId, 30),
     db.from("quotes").select("id, quote_number, status, total, billing, recipient_company, recipient_name, created_at, sent_at, viewed_at, accepted_at").eq("org_id", orgId).order("created_at", { ascending: false }).limit(1000),
@@ -71,6 +78,10 @@ export default async function AdminDashboard() {
     db.from("customer_feedback").select("id", { count: "exact", head: true }).eq("org_id", orgId).eq("status", "open"),
     loadAttention(orgId).catch(() => []),
   ])
+  const [placesRes, lastRun, failedRuns, ratedRes] = ops
+  const places = placesRes.data ?? []
+  const unfinished = places.filter((l) => l.lat === null || !l.customer_id || !l.contact_name).length
+  const ratings = (ratedRes.data ?? []).map((r) => Number(r.customer_rating))
   const openSupply = supplyRes.data ?? []
   const unpaidInvoices = invoicesRes.data ?? []
   const outstanding = unpaidInvoices.reduce((s, i) => s + Number(i.total), 0)
@@ -311,6 +322,14 @@ export default async function AdminDashboard() {
               </tbody>
             </table>
           ) : <p className="crm-empty">Ingen vagter i dag. <Link href="/admin/vagtplan?ny=1">Opret en vagt</Link></p>}
+        </article>
+        <article className="crm-card">
+          <header className="crm-card-head"><div><h2>Drift</h2></div></header>
+          <ul className="crm-list">
+            <li><Link href="/admin/steder">Steder</Link><span>{places.length} aktive{unfinished ? <small> · {unfinished} mangler position, kunde eller kontakt</small> : ""}</span></li>
+            <li><Link href="/admin/kvalitet">Kundernes bedømmelse</Link><span>{ratings.length ? `${(ratings.reduce((a, b) => a + b, 0) / ratings.length).toLocaleString("da-DK", { maximumFractionDigits: 1 })} af 5` : "Ingen endnu"}{ratings.length ? <small> · {ratings.length} på 30 dage</small> : ""}</span></li>
+            <li><Link href="/admin/automatisering">Automatisering</Link><span>{lastRun.data ? `Kørte ${ago(lastRun.data.created_at)}` : "Intet kørt endnu"}{failedRuns.count ? <small className="is-warn"> · {failedRuns.count} fejl på 30 dage</small> : ""}</span></li>
+          </ul>
         </article>
       </section>
 

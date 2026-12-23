@@ -32,7 +32,7 @@ export function cleanHistory(raw: unknown, maxTurns = 16): { role: "user" | "ass
 
 /** Actions each area may propose. The same list is checked again when the person approves. */
 export const ACTIONS: Record<Area, readonly string[]> = {
-  admin: ["create_shifts", "set_staff", "send_message", "decide_absence", "add_checklist", "update_location", "link_customer", "create_location"],
+  admin: ["create_shifts", "set_staff", "send_message", "decide_absence", "add_checklist", "update_location", "link_customer", "create_location", "draft_invoice"],
   employee: ["message_office", "request_absence", "request_supply", "claim_shift"],
   customer: ["message_office", "visit_note"],
 }

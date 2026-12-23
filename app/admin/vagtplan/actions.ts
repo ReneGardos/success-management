@@ -26,6 +26,12 @@ async function onlyStaff(orgId: string, ids: string[]) {
   return ids.filter((id) => ok.has(id))
 }
 
+/** A copied shift is a new visit: what happened on the old one (notes, invoice, GPS permission, alerts already sent) must not follow along. */
+function freshCopy(job: Record<string, unknown>) {
+  const skip = ["id", "created_at", "updated_at", "completed_at", "series_id", "invoice_id", "employee_note", "customer_note", "customer_note_at", "on_way_at", "on_way_by", "late_reminded_at", "missed_notified_at", "gps_waived_at", "gps_waived_by"]
+  return Object.fromEntries(Object.entries(job).filter(([k]) => !skip.includes(k)))
+}
+
 function refresh() {
   revalidatePath("/admin", "layout")
   revalidatePath("/medarbejder")
@@ -331,8 +337,7 @@ export async function moveShift(input: { jobId: string; toDate: string; from: st
 
   // Copy (Alt/⌥-drag): a new one-off shift on the target day/person.
   if (input.copy) {
-    const { id: _id, created_at: _c, updated_at: _u, series_id: _s, completed_at: _d, ...rest } = job
-    const { data: made, error } = await db.from("jobs").insert({ ...rest, scheduled_start: start, scheduled_end: end, status: "scheduled", series_id: null }).select("id").single()
+    const { data: made, error } = await db.from("jobs").insert({ ...freshCopy(job), scheduled_start: start, scheduled_end: end, status: "scheduled", series_id: null }).select("id").single()
     if (error || !made) return { ok: false, message: "Kunne ikke kopiere vagten." }
     if (to) await db.from("job_assignments").insert({ org_id: org.id, job_id: made.id, employee_id: to })
     if (to) await notifyUsers(org, [to], { kind: "shift", title: "Du har fået en ny vagt", body: when, href: "/medarbejder/vagter" })
@@ -395,8 +400,7 @@ export async function copyWeek(formData: FormData) {
     const end = dur ? new Date(new Date(start).getTime() + dur).toISOString() : null
     if (taken.has(key({ location_id: j.location_id, title: j.title, scheduled_start: start }))) { skipped++; continue }
     const people = (staffOf.get(String(j.id)) ?? []).filter((e) => { if (away(e, day)) { leftOff++; return false } return true })
-    const { id: _id, created_at: _c, updated_at: _u, completed_at: _d, employee_note: _n, customer_note: _cn, customer_note_at: _ca, ...rest } = j
-    const { data: row, error } = await db.from("jobs").insert({ ...rest, scheduled_start: start, scheduled_end: end, status: "scheduled", series_id: null, is_open: withStaff ? (people.length < Number(j.max_staff ?? 1) ? j.is_open : false) : true }).select("id").single()
+    const { data: row, error } = await db.from("jobs").insert({ ...freshCopy(j), scheduled_start: start, scheduled_end: end, status: "scheduled", series_id: null, is_open: withStaff ? (people.length < Number(j.max_staff ?? 1) ? j.is_open : false) : true }).select("id").single()
     if (error || !row) continue
     made++
     if (people.length) {

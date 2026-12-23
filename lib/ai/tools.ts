@@ -13,6 +13,9 @@ import { metres } from "@/lib/geo"
 import { FIELD_LABELS, showValue, STATUS_LABELS, suggestChecklist, type FieldKey, type PropertyData } from "@/lib/property"
 import { findDuplicates, loadPlaces, nearest } from "@/lib/backend/locations"
 import { exactAddress, isId, officialAddress, propertyProfile, searchOfficial } from "@/lib/backend/registers"
+import { loadBillable } from "@/lib/backend/billing"
+import { dateList } from "@/lib/billing"
+import { staffingNeeds } from "@/lib/backend/staffing"
 import { standardChecklists } from "@/lib/standard-checklists"
 import type { ToolDef } from "@/lib/ai/gateway"
 import type { Who } from "@/lib/ai/who"
@@ -58,6 +61,9 @@ const adminTools: ToolDef[] = [
   def("fravaer", "Fravær og ferieønsker i en periode, også dem der venter på svar.", obj(DATES)),
   def("timer_og_loen", "Arbejdede timer og bruttoløn pr. medarbejder i en periode.", obj(DATES)),
   def("steder", "Alle steder: adresse, kommune, kunde, kontaktperson, ejendomsdata, tjekliste, instruktioner, og hvad der mangler. Koder vises aldrig, kun om de er udfyldt."),
+  def("klar_til_fakturering", "Udførte besøg, der ikke er på en faktura endnu, pr. kunde med beløb ekskl. moms."),
+  def("forslag_til_bemanding", "Kommende vagter, der mangler folk, og hvem der passer bedst til hver. Ser på fravær, andre vagter, kendskab til stedet, afstand, timer i ugen og hviletid.", obj({ days: { type: "integer", description: "Dage frem, højst 28, normalt 14" } })),
+  def("foreslaa_fakturakladde", "Foreslå en fakturakladde ud fra en kundes udførte besøg. Den bliver ikke sendt. Kræver godkendelse.", obj({ customer_id: s("Kundens id fra klar_til_fakturering") }, ["customer_id"])),
   def("find_adresse", "Søg en dansk adresse i det officielle adresseregister. Giver adresser med id.", obj({ text: s("Fx Bredgade 20, Herning") }, ["text"])),
   def("ejendom", "Ejendomsoplysninger om en adresse fra offentlige registre (BBR, Matriklen): areal, bygningstype, etager, byggeår, grund. Hvert felt har status og kilde. Viser også, om stedet findes i forvejen.", obj({ address_id: s("Adressens id fra find_adresse") }, ["address_id"])),
   def("steder_i_naerheden", "Virksomhedens egne steder inden for en afstand i luftlinje fra et sted, en adresse eller kontoret (uden id bruges kontorets adresse).", obj({ location_id: s("Stedets id"), address_id: s("Adressens id fra find_adresse"), km: { type: "number", description: "Højst 200, normalt 10" } })),
@@ -122,6 +128,13 @@ async function admin(name: string, a: Args, w: Who): Promise<Result> {
         db.from("location_tasks").select("location_id, label, area").eq("org_id", org).eq("active", true).order("position").limit(3000),
       ])
       return { data: (locs ?? []).map((l) => ({ id: l.id, navn: l.name, adresse: l.address, kunde: (l.customer as unknown as { company: string | null; name: string | null } | null)?.company ?? nameOf(l.customer), kontaktperson: l.contact_name, kontakttelefon: l.contact_phone, kommune: l.municipality_name, bygningstype: l.building_type, bygningsareal_m2: l.building_area_m2, grundareal_m2: l.land_area_m2, etager: l.floors, opfoert: l.building_year, gps_sat: l.lat !== null, doerkode_udfyldt: Boolean(l.door_code), alarm_udfyldt: Boolean(l.alarm_code), noegle: l.key_info, parkering: l.parking_info, instruktioner: l.instructions, tjekliste: (tasks ?? []).filter((t) => t.location_id === l.id).slice(0, 60).map((t) => `${t.area ? `${t.area}: ` : ""}${t.label}`) })) }
+    }
+    case "klar_til_fakturering": return { data: (await loadBillable(org)).map((g) => ({ customer_id: g.customerId, kunde: g.customer, besoeg: g.visits.length, datoer: dateList(g.visits.map((v) => v.start)), beloeb_ekskl_moms: g.subtotal, venter_paa_godkendte_timer: g.waiting, har_ogsaa_fast_aftale: g.fixed })) }
+    case "forslag_til_bemanding": return { data: (await staffingNeeds(org, Math.min(28, Math.max(1, Math.round(Number(a.days)) || 14)))).slice(0, 25).map((n) => ({ shift_id: n.id, sted: n.name, dato: dayKey(n.start), start: formatTime(n.start), mangler: n.missing, forslag: n.suggestions.slice(0, 3).map((x) => ({ employee_id: x.id, navn: x.name, fordi: x.reasons, obs: x.warnings })) })) }
+    case "foreslaa_fakturakladde": {
+      const g = (await loadBillable(org)).find((x) => x.customerId === a.customer_id && x.visits.length)
+      if (!g) return bad("Kunden har ingen besøg klar til fakturering.")
+      return propose(w, "draft_invoice", { customer_id: g.customerId }, `Lav fakturakladde til ${g.customer}`, [`${g.visits.length} besøg: ${dateList(g.visits.map((v) => v.start))}`, `${g.subtotal.toLocaleString("da-DK", { minimumFractionDigits: 2 })} kr. ekskl. moms`, ...(g.fixed ? ["Kunden har også en fast aftale. Tjek, at besøgene ikke er med i den."] : []), "Fakturaen sendes ikke. Du tjekker og sender den selv."])
     }
     case "find_adresse": {
       const r = await searchOfficial(str(a.text, 200))
@@ -426,6 +439,6 @@ export async function runTool(name: string, args: Args, w: Who): Promise<Result>
 
 /** What the person sees while Jarvis looks something up. */
 export const stepLabels: Record<string, string> = {
-  kraever_handling: "Tjekker, hvad der kræver handling", vagter: "Slår vagter op", medarbejdere: "Finder medarbejdere", ledige_medarbejdere: "Ser, hvem der er ledig", fravaer: "Tjekker fravær", timer_og_loen: "Regner timer og løn", steder: "Slår steder op", find_adresse: "Søger i adresseregisteret", ejendom: "Henter ejendomsoplysninger", steder_i_naerheden: "Måler afstande", steder_taet_paa_hinanden: "Måler afstande", kunder: "Finder kunder", fakturaer: "Gennemgår fakturaer", noegletal: "Regner nøgletal", henvendelser: "Læser henvendelser", tilbud: "Gennemgår tilbud",
+  kraever_handling: "Tjekker, hvad der kræver handling", vagter: "Slår vagter op", medarbejdere: "Finder medarbejdere", ledige_medarbejdere: "Ser, hvem der er ledig", fravaer: "Tjekker fravær", timer_og_loen: "Regner timer og løn", steder: "Slår steder op", klar_til_fakturering: "Finder besøg uden faktura", forslag_til_bemanding: "Finder folk til vagterne", find_adresse: "Søger i adresseregisteret", ejendom: "Henter ejendomsoplysninger", steder_i_naerheden: "Måler afstande", steder_taet_paa_hinanden: "Måler afstande", kunder: "Finder kunder", fakturaer: "Gennemgår fakturaer", noegletal: "Regner nøgletal", henvendelser: "Læser henvendelser", tilbud: "Gennemgår tilbud",
   mine_vagter: "Slår dine vagter op", vagt_detaljer: "Læser om vagten", ledige_vagter: "Finder ledige vagter", mine_timer: "Tæller dine timer", mit_fravaer: "Tjekker dit fravær", mine_besoeg: "Slår jeres besøg op", mine_rapporter: "Læser rapporter", mine_fakturaer: "Finder jeres fakturaer", ydelser: "Finder ydelser",
 }

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
 import { requireRoleAction } from "@/lib/auth-guard"
 import { createAdminClient } from "@/lib/supabase/admin"
+import { todayLocal } from "@/lib/time"
 import { geocodeAddress, searchAddresses, type AddressHit } from "@/lib/geo"
 import { findGround } from "@/lib/backend/ground"
 import { cleanBoundary, distanceToBoundary, type Boundary } from "@/lib/parcel"
@@ -39,8 +40,18 @@ export async function saveLocation(formData: FormData) {
   const moved = Boolean(coords && (!current || current.lat !== coords.lat || current.lng !== coords.lng || !existing!.boundary_source))
   const ground = coords && moved ? (await findGround(coords.lat, coords.lng)).ground : null
 
+  // "1.250,50" and "1250.50" both mean the same.
+  const priceText = text(formData, "billing_price").replace(/\s|kr\.?/gi, "")
+  const price = priceText ? Number(priceText.includes(",") ? priceText.replace(/\./g, "").replace(",", ".") : priceText) : null
+  if (price !== null && !(price >= 0 && price < 1_000_000)) redirect(`${back}?fejl=${encodeURIComponent("Skriv prisen som et tal, fx 450 eller 450,50.")}`)
+  const billingFrom = text(formData, "billing_from")
+
   const row = {
     name,
+    billing_price: price,
+    billing_unit: price === null ? null : text(formData, "billing_unit") === "hour" ? "hour" : "visit",
+    // Without a date only visits from today count: older ones may have been invoiced by hand.
+    billing_from: price === null ? null : /^\d{4}-\d{2}-\d{2}$/.test(billingFrom) ? billingFrom : todayLocal(),
     address,
     lat: coords?.lat ?? null,
     lng: coords?.lng ?? null,

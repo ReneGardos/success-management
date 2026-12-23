@@ -2,6 +2,7 @@ import { createAdminClient } from "@/lib/supabase/admin"
 import { button, mailConfigured, officeEmailFor, renderSystemHtml, sendAdminEmail, senderFor } from "@/lib/backend/mail"
 import { kr, splitTotals, type Quote, type QuoteLine } from "@/lib/backend/quotes"
 import { addDaysIso, invoiceNo, invoiceTotals, loadInvoice } from "@/lib/backend/invoices"
+import { cleanOldData } from "@/lib/backend/retention"
 import { mailInvoice } from "@/lib/backend/invoice-mail"
 import { notifyAdmins, notifyCustomer, notifyUsers } from "@/lib/backend/notify"
 import { appUrl, orgSender, type Org } from "@/lib/org"
@@ -14,8 +15,9 @@ export type AutomationSettings = {
   quote_followup: boolean; followup_after_days: number
   weekly_digest: boolean; digest_weekday: number
   employee_morning: boolean; customer_visit_reminder: boolean; report_reminder: boolean
+  gps_keep_months: number | null; stats_keep_months: number | null
 }
-export const defaultAutomation: AutomationSettings = { auto_invoice: false, invoice_day: 1, invoice_send: false, auto_reminders: false, reminder_after_days: 3, reminder_repeat_days: 10, reminder_max: 2, quote_followup: false, followup_after_days: 4, weekly_digest: true, digest_weekday: 1, employee_morning: true, customer_visit_reminder: true, report_reminder: true }
+export const defaultAutomation: AutomationSettings = { auto_invoice: false, invoice_day: 1, invoice_send: false, auto_reminders: false, reminder_after_days: 3, reminder_repeat_days: 10, reminder_max: 2, quote_followup: false, followup_after_days: 4, weekly_digest: true, digest_weekday: 1, employee_morning: true, customer_visit_reminder: true, report_reminder: true, gps_keep_months: null, stats_keep_months: null }
 
 export async function loadAutomation(orgId: string): Promise<AutomationSettings> {
   const { data } = await createAdminClient().from("org_automation").select("*").eq("org_id", orgId).maybeSingle()
@@ -223,6 +225,7 @@ export async function runAutomation(org: Org, opts: { forceDigest?: boolean } = 
   const { data: dig } = await db.from("automation_runs").select("id").eq("org_id", org.id).eq("kind", "digest").gte("created_at", copenhagenToIso(today, "00:00")!).limit(1)
   if (opts.forceDigest || (s.weekly_digest && isoDay === s.digest_weekday && !dig?.length)) await step(() => weeklyDigest(org, logs, today))
   await step(async () => { const { sweepOpenEntries } = await import("@/lib/backend/attendance"); const r = await sweepOpenEntries(org); if (r.closed) logs.push({ kind: "nudge", summary: `${r.closed} glemt${r.closed === 1 ? "" : "e"} check-ud lukket automatisk` }) })
+  await step(async () => { for (const summary of await cleanOldData(org.id, s)) logs.push({ kind: "cleanup", summary }) })
   if (logs.length) await db.from("automation_runs").insert(logs.map((l) => ({ org_id: org.id, kind: l.kind, summary: l.summary.slice(0, 500), ref_id: l.ref_id ?? null })))
 
   return logs

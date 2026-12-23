@@ -108,3 +108,15 @@ export function skippedTasks(items: ItemRow[]) {
   }
   return [...m.values()].filter((s) => s.missed).sort((a, b) => b.missed - a.missed).map((s) => ({ label: s.label, missed: s.missed, total: s.total, why: [...s.why].sort((a, b) => b[1] - a[1])[0][0] }))
 }
+
+/** Tasks left undone at least `min` times at the same location. */
+export function repeats(rows: { label: string; locationId: string | null; place: string }[], min = 3) {
+  const m = new Map<string, { label: string; locationId: string; place: string; count: number }>()
+  for (const r of rows) {
+    if (!r.locationId) continue
+    const k = `${r.locationId}|${r.label.trim().toLowerCase()}`
+    const x = m.get(k) ?? { label: r.label.trim(), locationId: r.locationId, place: r.place, count: 0 }
+    x.count++; m.set(k, x)
+  }
+  return [...m.values()].filter((x) => x.count >= min).sort((a, b) => b.count - a.count)
+}

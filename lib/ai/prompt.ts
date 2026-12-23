@@ -7,6 +7,8 @@ const guide = {
 - Nyt sted: Steder → skriv eller sig adressen i feltet øverst, se det fundne, og tryk "Godkend og opret". Ejendommens oplysninger (BBR, matrikel) står på stedets side, hvor de også kan rettes.
 - Steder: adresse, kunde, koder, tjekliste, QR-skilt og området på kortet, hvor man må tjekke ind.
 - Check-in sker kun på stedets område, medmindre det er slået fra på stedet. Kan en medarbejder ikke tjekke ind, spørger de kontoret fra vagten, og kontoret får en notifikation og trykker "Tillad check-in".
+- Fakturaer → "Klar til fakturering": udførte besøg bliver til en kladde, når stedet har en kunde og en pris (sættes under Steder). Kontoret sender selv.
+- Vagtplan → "Se forslag": hvem der passer bedst til vagter, der mangler folk.
 - Før check-ud går medarbejderen tjeklisten igennem. Hver opgave skal være udført eller have en årsag.`,
   employee: `- Menuen: I dag, Vagter (kalender), Rapporter, Beskeder, Timer, Fravær, Mangler, Kurser, Dokumenter, Profil.
 - Check-in: åbn vagten, og stryg for at tjekke ind, når du er på stedet. Placering skal være slået til på telefonen. Virker det ikke, kan du spørge kontoret fra samme skærm eller scanne QR-skiltet på stedet.

@@ -59,6 +59,12 @@ Under **Steder** skrives eller siges en adresse i ét felt. Serveren slår den o
 - Svarer registrene ikke, kan stedet stadig oprettes under "Opret manuelt".
 - Skift af kortleverandør: `lib/map.ts`.
 
+## Fakturering og bemanding
+
+- **Klar til fakturering** (Fakturaer): udførte besøg på steder med kunde og pris (`locations.billing_*`) samles til en kladde pr. kunde. Besøget peger på fakturaen (`jobs.invoice_id`), så det ikke kan faktureres to gange; slettes kladden, frigives besøgene. Regler i `lib/billing.ts`.
+- **Forslag til bemanding** (`/admin/vagtplan/forslag`): `lib/staffing.ts` ser på fravær, overlap, kendskab til stedet, afstand, ugetimer og 11 timers hvile.
+- **Sletning af gamle data** er slået fra, til en virksomhed vælger en periode under Automatisering (`lib/backend/retention.ts`).
+
 ## Miljøvariabler
 
 Se `.env.example`.

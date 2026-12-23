@@ -3,6 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin"
 import { threadFor } from "@/lib/backend/chat"
 import { mayDo, str } from "@/lib/ai/schema"
 import type { Who } from "@/lib/ai/who"
+import { draftFromVisits } from "@/lib/backend/billing"
 import { createFromAddress } from "@/lib/backend/locations"
 import { createShifts, setShiftStaff } from "@/app/admin/vagtplan/actions"
 import { decideAbsence } from "@/app/admin/fravaer/actions"
@@ -91,6 +92,11 @@ export async function execute(kind: string, p: P, w: Who): Promise<Done> {
       const { data, error } = await db.from("locations").update({ ...update, updated_at: new Date().toISOString() }).eq("org_id", w.org.id).eq("id", String(p.location_id)).select("id")
       revalidatePath("/admin/steder", "layout")
       return error || !data?.length ? { ok: false, message: "Stedet blev ikke opdateret." } : { ok: true, message: "Stedet er opdateret." }
+    }
+    case "draft_invoice": {
+      const r = await draftFromVisits(w.org, w.user.id, String(p.customer_id))
+      if (r.ok) revalidatePath("/admin", "layout")
+      return r.ok ? { ok: true, message: `Kladden er oprettet med ${r.visits} besøg. Tjek og send den under Fakturaer.` } : { ok: false, message: r.message }
     }
     case "create_location": {
       const r = await createFromAddress(w.org.id, { addressId: String(p.address_id), name: str(p.name, 160), customerId: p.customer_id ? String(p.customer_id) : null, checklist: str(p.checklist, 20) || null, allowDuplicate: p.allow_duplicate === true })

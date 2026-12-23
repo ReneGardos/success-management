@@ -9,6 +9,7 @@ import { button, senderFor, sendAdminEmail } from "@/lib/backend/mail"
 import { kr, loadQuote } from "@/lib/backend/quotes"
 import { addDaysIso, invoiceNo, invoiceTotals, loadInvoice, paymentLines, type InvoiceLine } from "@/lib/backend/invoices"
 import { appUrl, type Org } from "@/lib/org"
+import { draftFromVisits } from "@/lib/backend/billing"
 import { mailInvoice } from "@/lib/backend/invoice-mail"
 
 const text = (formData: FormData, key: string) => String(formData.get(key) ?? "").trim()
@@ -41,6 +42,15 @@ export async function createInvoice(formData: FormData) {
   }
   const id = await insertDraft(org, user.id, fields, [{ description: "", quantity: 1, unit: "stk", unit_price: 0, position: 0 }])
   redirect(editor(id))
+}
+
+/** Draft from the customer's completed visits. */
+export async function invoiceFromVisits(formData: FormData) {
+  const { org, user } = await requireRoleAction(["admin"])
+  const r = await draftFromVisits(org, user.id, text(formData, "customer_id"))
+  if (!r.ok) fail("/admin/fakturaer", r.message)
+  revalidatePath("/admin", "layout")
+  redirect(editor((r as { id: string }).id))
 }
 
 /** Invoice from an accepted quote: same recipient and lines. */
