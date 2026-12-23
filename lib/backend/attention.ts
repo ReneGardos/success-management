@@ -103,7 +103,7 @@ export async function loadAttention(orgId: string): Promise<Attention[]> {
   const withTasks = new Set((tasks ?? []).map((t) => String(t.location_id)))
   for (const l of (locations ?? []).slice(0, 200)) {
     const missing = [l.lat === null ? "GPS-position" : !l.boundary_source ? "grund på kortet" : "", !l.customer_id ? "kunde" : "", !l.door_code && !l.key_info && !l.access_notes ? "kode/adgang" : "", !withTasks.has(String(l.id)) ? "tjekliste" : ""].filter(Boolean)
-    if (missing.length) out.push({ key: `loc-${l.id}`, tone: "info", title: `${l.name}: mangler ${missing.join(", ")}`, sub: "Medarbejderne ser det på vagten", href: missing.includes("tjekliste") && missing.length === 1 ? `/admin/steder/${l.id}` : "/admin/steder" })
+    if (missing.length) out.push({ key: `loc-${l.id}`, tone: "info", title: `${l.name}: mangler ${missing.join(", ")}`, sub: "Medarbejderne ser det på vagten", href: `/admin/steder/${l.id}` })
   }
   // 8) Completed visits from earlier months that are not on an invoice
   const month = todayLocal().slice(0, 7)

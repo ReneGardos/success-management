@@ -1,6 +1,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { buildDay, dayList, stateOf, urgentText, type DayShift } from "../lib/day-board.ts"
+import { missingOn } from "../lib/location-status.ts"
 import { luminance, menuColor } from "../lib/brand.ts"
 
 const s = (id: string, a: string, b: string | null, x: Partial<DayShift> = {}): DayShift => ({ id, place: id, start: `2026-12-23T${a}:00Z`, end: b && (b.length > 5 ? b : `2026-12-23T${b}:00Z`), status: "scheduled", maxStaff: 1, employeeIds: ["m"], ...x })
@@ -39,4 +40,11 @@ test("headline and readable menu colour for every company", () => {
   assert.equal(urgentText(0), "Intet haster."); assert.equal(urgentText(2), "To ting haster."); assert.equal(urgentText(9), "9 ting haster.")
   assert.equal(menuColor("#102D46"), "#102D46")
   for (const c of ["#FFE100", "#FFFFFF", "#22AAFF", "rød"]) assert.ok(1.05 / (luminance(menuColor(c)) + 0.05) >= 7, c)
+})
+
+test("location status: what is missing before staff can work there", () => {
+  const l = { customer_id: "c", lat: 56, door_code: null, key_info: "boks", access_notes: null, boundary: [[1, 2]] }
+  assert.deepEqual(missingOn(l, true), [])
+  assert.deepEqual(missingOn({ ...l, customer_id: null, key_info: null, boundary: null }, false), ["kunde", "grund på kortet", "adgang", "tjekliste"])
+  assert.deepEqual(missingOn({ ...l, lat: null, boundary: null }, true), ["position"])
 })

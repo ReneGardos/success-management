@@ -7,20 +7,23 @@ import { mapsLink, metres } from "@/lib/geo"
 import { loadPlaces, nearest } from "@/lib/backend/locations"
 import { EDITABLE, FIELD_LABELS, type PropertyData } from "@/lib/property"
 import PropertyFacts from "@/components/property-facts"
-import { refreshProperty, saveProperty } from "../actions"
+import { refreshProperty, saveLocation, saveProperty, toggleLocation } from "../actions"
+import LocationFields, { type Location } from "@/components/location-fields"
+import GeofenceMap from "@/components/geofence-map"
+import UseMyPosition from "@/components/use-my-position"
 import { productStatusLabels } from "@/lib/backend/reports"
 import { standardChecklists } from "@/lib/standard-checklists"
 import { addTask, applyChecklist, deleteChecklistTemplate, importTasksFromQuote, saveChecklistTemplate, updateTask } from "./actions"
 
 export const dynamic = "force-dynamic"
 
-export default async function LocationDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ hentet?: string; fejl?: string; skabelon?: string; oprettet?: string; ejendom?: string }> }) {
+export default async function LocationDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ hentet?: string; fejl?: string; skabelon?: string; oprettet?: string; ejendom?: string; gemt?: string }> }) {
   const { id } = await params
   const { org } = await requireRolePage(["admin"], `/admin/steder/${id}`)
   const sp = await searchParams
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound()
   const db = createAdminClient()
-  const { data: loc } = await db.from("locations").select("id, name, address, access_notes, lat, lng, contact_name, door_code, key_info, boundary_source, property_data, customer:customers(id, name, company)").eq("org_id", org.id).eq("id", id).maybeSingle()
+  const { data: loc } = await db.from("locations").select("*, customer:customers(id, name, company)").eq("org_id", org.id).eq("id", id).maybeSingle()
   if (!loc) notFound()
   const [{ data: tasks }, { data: stock }, { data: reports }] = await Promise.all([
     db.from("location_tasks").select("id, label, area, position, requires_photo").eq("org_id", org.id).eq("location_id", id).order("position"),
@@ -42,6 +45,8 @@ export default async function LocationDetail({ params, searchParams }: { params:
   const sources = (otherLocs ?? []).filter((l) => otherCount.get(String(l.id)))
   const cust = loc.customer as unknown as { id: string; name: string; company: string | null } | null
 
+  const { data: customerRows } = await db.from("customers").select("id, name, company").eq("org_id", org.id).order("name").limit(1000)
+  const place = loc as unknown as Location
   const property = (loc.property_data ?? {}) as PropertyData
   const [places, { count: planned }] = await Promise.all([
     loc.lat !== null && loc.lng !== null ? loadPlaces(org.id, true).catch(() => []) : [],
@@ -49,49 +54,68 @@ export default async function LocationDetail({ params, searchParams }: { params:
   ])
   const near = loc.lat !== null && loc.lng !== null ? nearest(places, { lat: loc.lat, lng: loc.lng }, 25000, id).slice(0, 5) : []
   const todo = [
-    !cust && { label: "Vælg kunden, så besøg og rapporter vises i kundeportalen", href: "/admin/steder" },
-    !loc.contact_name && { label: "Skriv en kontaktperson", href: "/admin/steder" },
-    !(loc.door_code || loc.key_info || loc.access_notes) && { label: "Skriv, hvordan man kommer ind", href: "/admin/steder" },
-    !loc.boundary_source && { label: "Vælg området på kortet, hvor man må tjekke ind", href: "/admin/steder" },
+    !cust && { label: "Vælg kunden, så besøg og rapporter vises i kundeportalen", href: "#rediger" },
+    !loc.contact_name && { label: "Skriv en kontaktperson", href: "#rediger" },
+    !(loc.door_code || loc.key_info || loc.access_notes) && { label: "Skriv, hvordan man kommer ind", href: "#rediger" },
+    !loc.boundary_source && { label: "Vælg området på kortet, hvor man må tjekke ind", href: "#kort" },
     !tasks?.length && { label: "Vælg en tjekliste", href: "#tjekliste" },
     !planned && { label: "Læg den første vagt, og vælg medarbejder", href: "/admin/vagtplan" },
     !cust && { label: "Lav et tilbud eller en aftale", href: "/admin/tilbud" },
   ].filter((t): t is { label: string; href: string } => Boolean(t))
 
   return (
-    <main className="admin-shell crm">
+    <main className="admin-shell crm pg">
       <Link href="/admin/steder" className="crm-back"><ArrowLeft className="size-4" /> Steder</Link>
       <header className="crm-head">
         <div><p className="crm-kicker">Sted{cust ? <> · <Link href={`/admin/kunder/${cust.id}`}>{cust.company || cust.name}</Link></> : null}</p><h1>{loc.name}</h1><p className="crm-head-sub"><MapPin className="size-3 inline" /> <a href={mapsLink(loc.address)} target="_blank" rel="noreferrer">{loc.address}</a></p></div>
         <div className="crm-inline">
           <Link href={`/admin/steder/${loc.id}/qr`} className="crm-btn">QR-skilt til check-in</Link>
-          <form action={importTasksFromQuote}><input type="hidden" name="location_id" value={loc.id} /><button className="crm-btn crm-btn-primary" type="submit"><Download className="size-4" /> Hent opgaver fra tilbud</button></form>
+          <form action={importTasksFromQuote}><input type="hidden" name="location_id" value={loc.id} /><button className="crm-btn" type="submit"><Download className="size-4" /> Hent opgaver fra tilbud</button></form>
         </div>
       </header>
       {sp.oprettet && <p className="admin-notice is-ok" role="status">Stedet er oprettet.{tasks?.length ? ` ${tasks.length} opgaver er lagt på tjeklisten.` : ""}</p>}
+      {sp.gemt && <p className={`admin-notice${sp.gemt === "1" ? " is-ok" : ""}`} role="status">{sp.gemt === "uden-position" ? "Stedet er gemt, men adressen blev ikke fundet. Skriv postnummer og by med, eller sæt punktet på kortet." : sp.gemt === "uden-grund" ? "Stedet er gemt, men grunden blev ikke fundet automatisk. Vælg eller tegn den på kortet." : "Stedet er gemt."}</p>}
+      {!loc.active && <p className="admin-notice">Stedet er inaktivt og kan ikke vælges til nye vagter.</p>}
       {sp.ejendom && <p className={`admin-notice ${sp.ejendom === "ok" ? "is-ok" : ""}`} role="status">{sp.ejendom === "ok" ? "Ejendomsoplysningerne er opdateret." : sp.ejendom.slice(0, 300)}</p>}
       {sp.hentet && <p className="admin-notice is-ok" role="status">{sp.hentet} opgaver lagt på tjeklisten.</p>}
       {sp.skabelon && <p className="admin-notice is-ok" role="status">Skabelonen “{sp.skabelon}” er gemt og kan bruges på alle steder.</p>}
       {sp.fejl && <p className="admin-notice is-error" role="alert">{sp.fejl}</p>}
 
-      <div className="crm-pairs" style={{ marginBottom: 14 }}>
-        <article className="crm-card">
-          <header className="crm-card-head"><div><h2>Ejendom</h2></div><form action={refreshProperty}><input type="hidden" name="id" value={loc.id} /><button className="crm-btn" type="submit">{Object.keys(property).length ? "Hent igen" : "Hent oplysninger"}</button></form></header>
-          {Object.keys(property).length ? <PropertyFacts data={property} /> : <p className="crm-empty">Der er ikke hentet oplysninger om ejendommen endnu.</p>}
-          <details style={{ marginTop: 12 }}>
-            <summary style={{ cursor: "pointer" }}>Ret oplysningerne</summary>
-            <form action={saveProperty} className="admin-form-grid" style={{ marginTop: 10 }}>
-              <input type="hidden" name="id" value={loc.id} />
-              {EDITABLE.map((k) => <label key={k}>{FIELD_LABELS[k]}{k.endsWith("_m2") ? " (m²)" : ""}<input name={k} defaultValue={property[k]?.value ?? ""} inputMode={k === "building_type" ? undefined : "numeric"} /></label>)}
-              <div className="admin-form-actions span-2"><button type="submit" className="admin-primary">Gem rettelser</button></div>
-            </form>
-          </details>
+      <article className="crm-card">
+        <header className="crm-card-head"><div><h2>Næste skridt</h2></div></header>
+        {todo.length ? <ul className="crm-list pg-steps">{todo.map((t) => <li key={t.label}><Link href={t.href}>{t.label}</Link></li>)}</ul> : <p className="pg-hits">Stedet er klar.</p>}
+        {near.length > 0 && <><h3 className="crm-sub-title" style={{ marginTop: 16 }}>Steder i nærheden</h3><ul className="crm-list">{near.map((n) => <li key={n.id}><Link href={`/admin/steder/${n.id}`}>{n.name}</Link><small>{metres(n.metres)}</small></li>)}</ul></>}
+      </article>
+
+      <div className="pg-split">
+        <article className="crm-card" id="rediger">
+          <header className="crm-card-head"><div><h2>Oplysninger</h2></div></header>
+          <form action={saveLocation}><LocationFields location={place} customers={(customerRows ?? []).map((c) => ({ id: String(c.id), label: (c.company as string | null) || String(c.name) }))} /></form>
+          <form action={toggleLocation} className="admin-job-delete">
+            <input type="hidden" name="id" value={loc.id} />
+            <input type="hidden" name="active" value={String(!loc.active)} />
+            <button type="submit">{loc.active ? "Gør inaktiv" : "Gør aktiv igen"}</button>
+          </form>
         </article>
-        <article className="crm-card">
-          <header className="crm-card-head"><div><h2>Næste skridt</h2></div></header>
-          {todo.length ? <ul className="crm-list">{todo.map((t) => <li key={t.label}><Link href={t.href}>{t.label}</Link></li>)}</ul> : <p className="crm-empty">Stedet er klar.</p>}
-          {near.length > 0 && <><h3 className="crm-sub-title" style={{ marginTop: 16 }}>Steder i nærheden</h3><ul className="crm-list">{near.map((n) => <li key={n.id}><Link href={`/admin/steder/${n.id}`}>{n.name}</Link><small>{metres(n.metres)}</small></li>)}</ul></>}
-        </article>
+        <div>
+          <article className="crm-card" id="kort">
+            <header className="crm-card-head"><div><h2>Her må man tjekke ind</h2><p>{loc.lat === null ? "Positionen mangler" : loc.boundary ? loc.boundary_label ?? "Grunden er valgt" : `Cirkel på ${loc.radius_m} m. Grunden er ikke valgt.`}</p></div></header>
+            <GeofenceMap id={loc.id} lat={loc.lat} lng={loc.lng} radius={loc.radius_m} boundary={loc.boundary ?? null} source={loc.boundary_source ?? null} label={loc.boundary_label ?? null} search={/\b\d{4}\b/.test(loc.address) ? loc.address : `${loc.name}, ${loc.address}`} />
+            <UseMyPosition id={loc.id} />
+          </article>
+          <article className="crm-card">
+            <header className="crm-card-head"><div><h2>Ejendom</h2></div><form action={refreshProperty}><input type="hidden" name="id" value={loc.id} /><button className="crm-btn" type="submit">{Object.keys(property).length ? "Hent igen" : "Hent oplysninger"}</button></form></header>
+            {Object.keys(property).length ? <PropertyFacts data={property} /> : <p className="crm-empty">Der er ikke hentet oplysninger om ejendommen endnu.</p>}
+            <details style={{ marginTop: 12 }}>
+              <summary style={{ cursor: "pointer" }}>Ret oplysningerne</summary>
+              <form action={saveProperty} className="admin-form-grid" style={{ marginTop: 10 }}>
+                <input type="hidden" name="id" value={loc.id} />
+                {EDITABLE.map((k) => <label key={k}>{FIELD_LABELS[k]}{k.endsWith("_m2") ? " (m²)" : ""}<input name={k} defaultValue={property[k]?.value ?? ""} inputMode={k === "building_type" ? undefined : "numeric"} /></label>)}
+                <div className="admin-form-actions span-2"><button type="submit" className="admin-primary">Gem rettelser</button></div>
+              </form>
+            </details>
+          </article>
+        </div>
       </div>
 
       <div className="crm-pairs" id="tjekliste">

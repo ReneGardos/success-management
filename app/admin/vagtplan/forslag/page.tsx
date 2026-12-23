@@ -14,7 +14,7 @@ export default async function StaffingPage({ searchParams }: { searchParams: Pro
   const sp = await searchParams
   const needs = await staffingNeeds(org.id).catch((e): ShiftNeed[] | null => { console.error("[staffing]", e); return null })
   return (
-    <main className="admin-shell crm">
+    <main className="admin-shell crm pg">
       <Link href="/admin/vagtplan" className="crm-back"><ArrowLeft className="size-4" /> Vagtplan</Link>
       <header className="crm-head"><div><h1>Forslag til bemanding</h1><p className="crm-head-sub">Vagter de næste 14 dage, der mangler folk. Den øverste passer bedst. Medarbejderen får besked, når du trykker.</p></div></header>
       {sp.tildelt && <p className="admin-notice is-ok" role="status">{sp.tildelt}.</p>}
@@ -22,7 +22,7 @@ export default async function StaffingPage({ searchParams }: { searchParams: Pro
       {needs === null ? <p className="admin-notice is-error" role="alert">Forslagene kunne ikke hentes. Genindlæs siden.</p>
         : !needs.length ? <p className="crm-empty">Alle vagter de næste 14 dage er bemandet.</p>
         : needs.slice(0, 40).map((n) => (
-          <article key={n.id} className="crm-card" style={{ marginBottom: 14 }}>
+          <article key={n.id} className="crm-card">
             <header className="crm-card-head"><div><h2><Link href={`/admin/vagtplan?visning=tavle&dato=${new Date(n.start).toLocaleDateString("sv-SE", { timeZone: "Europe/Copenhagen" })}&vagt=${n.id}#folk`}>{n.name}</Link></h2><p>{formatDay(n.start)} kl. {formatTime(n.start)}{n.end ? `–${formatTime(n.end)}` : ""} · mangler {n.missing}</p></div></header>
             {n.suggestions.length ? (
               <ul className="crm-list">

@@ -7,6 +7,7 @@ import { createAdminClient } from "@/lib/supabase/admin"
 import { mapsLink } from "@/lib/geo"
 import { addDays, copenhagenToIso, dayKey, formatTime, mondayOf, todayLocal, weekNumber } from "@/lib/time"
 import ShiftCalendar, { type CalendarDay, type CalendarShift } from "@/components/shift-calendar"
+import WeekList from "@/components/week-list"
 import ShiftBoard, { type BoardShift } from "@/components/shift-board"
 
 import { copyWeek, deleteShift, setShiftStaff, updateShift } from "./actions"
@@ -20,6 +21,7 @@ const statusLabels: Record<string, string> = { scheduled: "Planlagt", in_progres
 const isDay = (v?: string) => Boolean(v && /^\d{4}-\d{2}-\d{2}$/.test(v))
 const localTime = (iso: string | null) => (iso ? formatTime(iso) : "")
 const monthLabel = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString("da-DK", { month: "long", year: "numeric", timeZone: "UTC" })
+const dayLabel = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString("da-DK", { day: "numeric", month: "long", timeZone: "UTC" })
 function shiftMonth(day: string, n: number) {
   const d = new Date(`${day.slice(0, 7)}-01T12:00:00Z`)
   d.setUTCMonth(d.getUTCMonth() + n)
@@ -106,12 +108,12 @@ export default async function ShiftPlanPage({ searchParams }: { searchParams: Pr
   const openSlots = visibleShifts.filter((s) => s.status !== "cancelled" && s.is_open && s.employeeIds.length < s.max_staff).length
 
   return (
-    <main className="admin-shell">
+    <main className="admin-shell pg">
       <div className="admin-workspace admin-workspace-wide">
         <div className="admin-workspace-heading">
           <div>
-            <h1 className="cal-title">Vagtplan · <span>{title}</span></h1>
-            <p>{visibleShifts.length} vagter · {Math.round(totalHours)} planlagte timer{understaffed ? ` · ${understaffed} mangler folk` : ""}</p>
+            <h1 className="cal-title">{view === "month" ? <span>{title}</span> : `Uge ${weekNumber(gridStart)}`}</h1>
+            <p>{view !== "month" && `${dayLabel(gridStart)} – ${dayLabel(addDays(gridStart, 6))}. `}{understaffed ? `${understaffed} vagt${understaffed === 1 ? "" : "er"} mangler folk.` : visibleShifts.length ? "Alle vagter er bemandet." : "Ingen vagter endnu."}</p>
           </div>
           <div className="admin-week-nav">
             <div className="cal-switch" role="group" aria-label="Visning">
@@ -122,16 +124,17 @@ export default async function ShiftPlanPage({ searchParams }: { searchParams: Pr
             <Link href={`?visning=${vis}&dato=${prev}${keep}`} aria-label="Forrige"><ChevronLeft className="size-4" /></Link>
             <Link href={`?visning=${vis}&dato=${today}${keep}`}>I dag</Link>
             <Link href={`?visning=${vis}&dato=${next}${keep}`} aria-label="Næste"><ChevronRight className="size-4" /></Link>
+            <Link href={`?ny=1&dato=${anchor < today ? today : anchor}${keep}`} className="admin-primary"><Plus className="size-4" aria-hidden="true" /> Ny vagt</Link>
           </div>
         </div>
 
-        <section className="vp-kpis">
-          <div><small>Vagter</small><strong>{visibleShifts.filter((s) => s.status !== "cancelled").length}</strong></div>
-          <div><small>Planlagte timer</small><strong>{Math.round(totalHours)}</strong></div>
-          <div className={understaffed ? "is-warn" : ""}><small>Mangler folk</small><strong>{understaffed}</strong>{understaffed > 0 && <Link href="/admin/vagtplan/forslag" className="crm-link">Se forslag</Link>}</div>
-          <div><small>Ledige pladser</small><strong>{openSlots}</strong></div>
-          <div><small>Fravær</small><strong>{(absences ?? []).filter((a) => a.status === "approved").length}</strong></div>
-          <div className={inNow ? "is-live" : ""}><small>Tjekket ind nu</small><strong>{inNow}</strong></div>
+        <section className="pg-facts" aria-label="Nøgletal for perioden">
+          <span><strong>{visibleShifts.filter((s) => s.status !== "cancelled").length}</strong> vagter</span>
+          <span><strong>{Math.round(totalHours)}</strong> timer</span>
+          <span className={inNow ? "is-live" : ""}><strong>{inNow}</strong> tjekket ind nu</span>
+          <span><strong>{openSlots}</strong> vagter kan tages</span>
+          <span><strong>{(absences ?? []).filter((a) => a.status === "approved").length}</strong> fravær</span>
+          {understaffed > 0 && <Link href="/admin/vagtplan/forslag" className="crm-btn">Find folk til {understaffed} vagt{understaffed === 1 ? "" : "er"}</Link>}
         </section>
         {sp.oprettet && <p className="admin-notice is-ok" role="status">{sp.oprettet} vagt{sp.oprettet === "1" ? "" : "er"} oprettet.</p>}
         {sp.gemt && <p className="admin-notice is-ok" role="status">Vagten er gemt.</p>}
@@ -207,7 +210,7 @@ export default async function ShiftPlanPage({ searchParams }: { searchParams: Pr
               <label>Antal medarbejdere<input name="max_staff" type="number" min={1} max={20} defaultValue={selected.max_staff} /></label>
               <label className="admin-check-row span-2"><input type="checkbox" name="is_open" defaultChecked={selected.is_open} /> Ledige pladser kan tages af medarbejderne</label>
               <label className="span-2">Instruktioner til denne vagt (vises for medarbejderen)<textarea name="notes" rows={3} defaultValue={selected.notes ?? ""} /></label>
-              {selected.location_id && <p className="span-2" style={{ margin: 0, fontSize: ".85rem" }}>Kode, nøgle, alarm og faste instruktioner retter du under <Link href="/admin/steder">Steder</Link>; tjeklisten under <Link href={`/admin/steder/${selected.location_id}`}>stedets tjekliste</Link>.</p>}
+              {selected.location_id && <p className="span-2" style={{ margin: 0, fontSize: ".85rem" }}>Kode, nøgle, alarm, instruktioner og tjekliste retter du på <Link href={`/admin/steder/${selected.location_id}`}>stedets side</Link>.</p>}
               <div className="admin-form-actions span-2"><button type="submit" className="admin-primary">Gem vagt</button></div>
             </div>
           </form>
@@ -233,26 +236,17 @@ export default async function ShiftPlanPage({ searchParams }: { searchParams: Pr
           </nav>
         )}
 
-        {view !== "month" && (
-          <details className="admin-form vp-copy">
-            <summary><Copy className="size-4" aria-hidden="true" /> Kopiér hele ugen til en anden uge</summary>
-            <form action={copyWeek} className="admin-form-grid">
-              <input type="hidden" name="from" value={gridStart} />
-              <input type="hidden" name="back" value={base} />
-              <p className="span-2" style={{ margin: 0 }}>Alle {visibleShifts.filter((s) => s.status !== "cancelled").length} vagter i uge {weekNumber(gridStart)} kopieres til samme ugedag og klokkeslæt. Vagter, der allerede findes i den nye uge, springes over.</p>
-              <label>Kopiér til ugen med datoen<input type="date" name="to" required defaultValue={addDays(gridStart, 7)} /></label>
-              <label className="admin-check-row"><input type="checkbox" name="with_staff" defaultChecked /> Med de samme medarbejdere (fravær springes over)</label>
-              <div className="admin-form-actions span-2"><button type="submit" className="admin-primary">Kopiér ugen</button></div>
-            </form>
-          </details>
-        )}
         {view === "board" ? (
+          <>
+          <WeekList days={boardDays} shifts={focus ? boardShifts.filter((s) => s.employeeIds.includes(focus) || (s.isOpen && s.missing > 0)) : boardShifts} names={names} editHref={`${base}&vagt=`} newHref="/admin/vagtplan?ny=1&dato=" />
+          <label className="wl-toggle"><input type="checkbox" id="vis-tavle" /> Vis tavlen, hvor vagter kan flyttes</label>
           <ShiftBoard
             days={boardDays}
             shifts={boardShifts}
             editHref={`${base}&vagt=`}
             people={staff.filter((p) => !focus || p.id === focus).map((p) => ({ id: p.id, name: p.name, color: colorOf.get(p.id) ?? "#697987", absent: absentDays(p.id) }))}
           />
+          </>
         ) : (
         <ShiftCalendar
           days={days}
@@ -269,6 +263,19 @@ export default async function ShiftPlanPage({ searchParams }: { searchParams: Pr
         />
         )}
         {view !== "board" && <p className="admin-legend">Prikker = medarbejdere (farve pr. person) · <span className="is-in">grøn kant</span> = tjekket ind nu · <span className="is-open">guld</span> = ledig vagt · <span className="is-missing">rød</span> = mangler folk</p>}
+        {view !== "month" && (
+          <details className="pg-fold vp-copy">
+            <summary><Copy className="size-4" aria-hidden="true" /> Kopiér hele ugen til en anden uge</summary>
+            <form action={copyWeek} className="admin-form-grid">
+              <input type="hidden" name="from" value={gridStart} />
+              <input type="hidden" name="back" value={base} />
+              <p className="span-2" style={{ margin: 0 }}>Alle {visibleShifts.filter((s) => s.status !== "cancelled").length} vagter i uge {weekNumber(gridStart)} kopieres til samme ugedag og klokkeslæt. Vagter, der allerede findes i den nye uge, springes over.</p>
+              <label>Kopiér til ugen med datoen<input type="date" name="to" required defaultValue={addDays(gridStart, 7)} /></label>
+              <label className="admin-check-row"><input type="checkbox" name="with_staff" defaultChecked /> Med de samme medarbejdere (fravær springes over)</label>
+              <div className="admin-form-actions span-2"><button type="submit" className="admin-primary">Kopiér ugen</button></div>
+            </form>
+          </details>
+        )}
       </div>
     </main>
   )

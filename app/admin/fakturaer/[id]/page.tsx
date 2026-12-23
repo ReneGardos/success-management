@@ -31,7 +31,7 @@ export default async function InvoiceEditor({ params, searchParams }: { params: 
   const missingBank = !org.bank_account && !org.iban && !org.mobilepay
 
   return (
-    <main className="admin-shell crm">
+    <main className="admin-shell crm pg">
       <Link href="/admin/fakturaer" className="crm-back"><ArrowLeft className="size-4" /> Alle fakturaer</Link>
       <header className="crm-head">
         <div>
