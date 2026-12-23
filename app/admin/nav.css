@@ -1,0 +1,39 @@
+/* Menu in the company's own colour, and shortcuts at the bottom on phones. Loaded after crm.css. */
+.admin-frame .adm-sidebar { background: var(--adm-side); color: #fff; border-right: 0; font-family: var(--font-manrope), var(--font-sans), sans-serif; }
+.admin-frame .adm-brand-name, .admin-frame .adm-brand-name svg, .admin-frame .adm-sidebar-close { color: #fff; }
+.admin-frame .adm-brand { padding: 18px 16px 10px 20px; }
+.admin-frame .adm-brand .adm-brand-logo { height: 42px; padding: 5px 9px; background: #fff; border-radius: 8px; }
+.admin-frame .adm-org-switch label { color: rgba(255,255,255,.75); letter-spacing: 0; text-transform: none; font-size: .8rem; }
+.admin-frame .adm-org-switch select { min-height: 40px; background: rgba(255,255,255,.1); color: #fff; border-color: rgba(255,255,255,.28); box-shadow: none; }
+.admin-frame .adm-menu { padding: 8px 12px; }
+.admin-frame .adm-menu a, .admin-frame .adm-sidebar-foot a { min-height: 42px; margin: 0 0 2px; padding: 0 12px; border-radius: 8px; color: rgba(255,255,255,.85); font-size: .95rem; font-weight: 500; }
+.admin-frame .adm-menu a svg { color: rgba(255,255,255,.65); }
+.admin-frame .adm-menu a:hover, .admin-frame .adm-sidebar-foot a:hover { background: rgba(255,255,255,.08); color: #fff; }
+.admin-frame .adm-menu .is-here > a { color: #fff; font-weight: 800; }
+.admin-frame .adm-menu a[aria-current="page"] { background: rgba(255,255,255,.15); color: #fff; font-weight: 700; }
+.admin-frame .adm-menu .is-here > a svg, .admin-frame .adm-menu a[aria-current="page"] svg { color: #fff; }
+.admin-frame .adm-sub { margin: 0 0 8px 30px; }
+.admin-frame .adm-sub a { min-height: 38px; font-size: .89rem; }
+.admin-frame .adm-sidebar :focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+.admin-frame .adm-sidebar-foot { padding: 8px 12px; gap: 0; border-top-color: rgba(255,255,255,.18); }
+.admin-frame .adm-topbar .adm-btn, .admin-frame .adm-crumbs { white-space: nowrap; }
+.admin-frame .adm-topbar .adm-btn-primary { background: var(--adm-side); border-color: var(--adm-side); color: #fff; }
+@media (max-width: 1250px) { .admin-frame .adm-crumbs > :not(:last-child) { display: none; } }
+.adm-tabs { display: none; }
+@media (max-width: 991px) {
+  .admin-frame .adm-toggle { display: none; }
+  .admin-frame .adm-sidebar { width: min(320px, 88vw); }
+  .admin-frame .adm-menu a, .admin-frame .adm-sub a { min-height: 46px; }
+  .adm-tabs { position: fixed; z-index: 1020; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 4px 4px calc(4px + env(safe-area-inset-bottom, 0px)); background: #fff; border-top: 1px solid #DDE3E6; font-family: var(--font-manrope), var(--font-sans), sans-serif; }
+  .adm-tabs.is-four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .adm-tabs a, .adm-tabs button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 54px; padding: 0; border: 0; border-radius: 10px; background: none; color: #55626D; font: inherit; font-size: .75rem; font-weight: 600; cursor: pointer; }
+  .adm-tabs a[aria-current="page"] { color: var(--adm-side); font-weight: 800; }
+  .adm-tabs svg { width: 23px; height: 23px; }
+  .adm-tabs .adm-badge { position: absolute; top: 2px; left: calc(50% + 6px); min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: #A2382A; color: #fff; font-size: .7rem; line-height: 18px; text-align: center; }
+  .admin-frame .adm-content { padding-bottom: calc(66px + env(safe-area-inset-bottom, 0px)); }
+  .admin-frame .jv-fab { display: none; }
+  /* The on-site quote has its own bar at the bottom. */
+  body:has(.onsite-summary) .adm-tabs { display: none; }
+  body:has(.onsite-summary) .admin-frame .jv-fab, body:has(.onsite-summary) .admin-frame .adm-toggle { display: grid; }
+  .admin-frame .sb-toast, .admin-frame .cal-jump { bottom: calc(78px + env(safe-area-inset-bottom, 0px)); }
+}

@@ -5,7 +5,7 @@ import { loadOpenEntries } from "@/lib/backend/attendance"
 import { metres, wasInside } from "@/lib/geo"
 import { addDays, copenhagenToIso, dayKey, todayLocal } from "@/lib/time"
 
-export type Attention = { key: string; tone: "bad" | "warn" | "info"; title: string; sub: string; href: string; entryId?: string; plannedEnd?: string | null }
+export type Attention = { key: string; tone: "bad" | "warn" | "info"; title: string; sub: string; href: string; entryId?: string; plannedEnd?: string | null; /** Someone to phone about it */ call?: { name: string; phone: string }; /** The shift that lacks people */ jobId?: string }
 
 const day = (iso: string) => new Date(iso).toLocaleDateString("da-DK", { timeZone: "Europe/Copenhagen", weekday: "short", day: "numeric", month: "short" })
 const time = (iso: string) => new Date(iso).toLocaleTimeString("da-DK", { timeZone: "Europe/Copenhagen", hour: "2-digit", minute: "2-digit" })
@@ -53,7 +53,7 @@ export async function loadAttention(orgId: string): Promise<Attention[]> {
   const gaps = (upcoming ?? []).filter((j) => (count.get(String(j.id)) ?? 0) < Number(j.max_staff ?? 1))
   for (const j of gaps.slice(0, 4)) {
     const have = count.get(String(j.id)) ?? 0
-    out.push({ key: `gap-${j.id}`, tone: have === 0 ? "bad" : "warn", title: have === 0 ? `Ingen på vagten: ${place(j)}` : `Mangler ${Number(j.max_staff ?? 1) - have} på ${place(j)}`, sub: `${day(String(j.scheduled_start))} kl. ${time(String(j.scheduled_start))}`, href: `/admin/vagtplan?visning=tavle&dato=${dayKey(String(j.scheduled_start))}&vagt=${j.id}#folk` })
+    out.push({ key: `gap-${j.id}`, jobId: String(j.id), tone: have === 0 ? "bad" : "warn", title: have === 0 ? `Ingen på vagten: ${place(j)}` : `Mangler ${Number(j.max_staff ?? 1) - have} på ${place(j)}`, sub: `${day(String(j.scheduled_start))} kl. ${time(String(j.scheduled_start))}`, href: `/admin/vagtplan?visning=tavle&dato=${dayKey(String(j.scheduled_start))}&vagt=${j.id}#folk` })
   }
   if (gaps.length > 4) out.push({ key: "gap-more", tone: "warn", title: `${gaps.length - 4} flere vagter mangler folk`, sub: "De næste 7 dage", href: "/admin/vagtplan" })
 
@@ -75,7 +75,12 @@ export async function loadAttention(orgId: string): Promise<Attention[]> {
   const started = new Set((silentEntries ?? []).map((e) => String(e.job_id)))
   const missed = (silent ?? []).filter((j) => !started.has(String(j.id)) && (silentStaff ?? []).some((a) => String(a.job_id) === String(j.id)))
   const missedToday = missed.filter((j) => new Date(String(j.scheduled_start)).toLocaleDateString("sv-SE", { timeZone: "Europe/Copenhagen" }) === today)
-  for (const j of missedToday.slice(0, 3)) out.push({ key: `silent-${j.id}`, tone: "bad", title: `Ingen har tjekket ind: ${place(j)}`, sub: `Skulle starte i dag kl. ${time(String(j.scheduled_start))}`, href: `/admin/vagtplan?visning=tavle&dato=${today}&vagt=${j.id}#folk` })
+  const awaited = (silentStaff ?? []).filter((a) => missedToday.some((j) => String(j.id) === String(a.job_id)))
+  const { data: contacts } = awaited.length ? await db.from("profiles").select("id, full_name, phone").in("id", awaited.map((a) => String(a.employee_id))) : { data: [] }
+  const expected = (jobId: string) => { const ids = awaited.filter((a) => String(a.job_id) === jobId).map((a) => String(a.employee_id)); return (contacts ?? []).filter((c) => ids.includes(String(c.id))) }
+  const whoMissed = (j: { id: unknown }) => { const e = expected(String(j.id)); return e.length === 1 && e[0].full_name ? String(e[0].full_name).split(" ")[0] : null }
+  const callable = (j: { id: unknown }) => { const c = expected(String(j.id)).find((x) => x.phone); return c ? { name: String(c.full_name ?? "medarbejderen").split(" ")[0], phone: String(c.phone) } : undefined }
+  for (const j of missedToday.slice(0, 3)) out.push({ key: `silent-${j.id}`, call: callable(j), tone: "bad", title: whoMissed(j) ? `${whoMissed(j)} er ikke mødt på ${place(j)}` : `Ingen har tjekket ind: ${place(j)}`, sub: `Skulle starte i dag kl. ${time(String(j.scheduled_start))}`, href: `/admin/vagtplan?visning=tavle&dato=${today}&vagt=${j.id}#folk` })
   const earlier = missed.length - missedToday.length
   if (earlier > 0) { const f = missed.find((j) => !missedToday.includes(j))!; out.push({ key: "silent-old", tone: "warn", title: `${earlier} vagt${earlier === 1 ? "" : "er"} uden check-in de sidste 14 dage`, sub: `Senest ${place(f)} ${day(String(f.scheduled_start))}. Timerne mangler i lønnen.`, href: "/admin/noegletal?dage=30" }) }
 

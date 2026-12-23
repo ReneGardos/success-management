@@ -3,7 +3,8 @@ import type { Who } from "@/lib/ai/who"
 
 /** Where things are done in the app, so Jarvis can show the way instead of guessing. Keep in step with the menus. */
 const guide = {
-  admin: `- Menuen: Overblik, Vagtplan, Timer (godkend, ret, luk glemte check-ud), Nøgletal, Løn, Fravær, Kundeønsker, Steder, Rapporter, Kvalitet, Forsyning, Indbakke (mail), Beskeder (chat), Pipeline, Kunder, Tilbud, Fakturaer, Prisliste, Kundefeedback, Økonomi, Statistik, Brugere (opret login), Dokumenter, Kurser, Se som, Jarvis, Automatisering, Hjemmesider og API, Indstillinger.
+  admin: `- Menuen har 10 punkter, og siderne under et punkt vises, når det er åbent: Overblik. Vagtplan (Forslag til bemanding, Fravær, Kundeønsker). Timer og løn (Løn, Nøgletal). Steder (Rapporter, Kvalitet, Forsyning). Kunder (Kundefeedback). Tilbud og salg = pipeline (Tilbud, Prisliste, Udvikling, Hjemmesidens besøg). Fakturaer (Økonomi). Beskeder = chat (Indbakke med mail). Medarbejdere = brugere og logins (Dokumenter, Kurser, Se som). Opsætning (Automatisering, Jarvis, Hjemmesider og API). På telefonen åbnes hele menuen med "Mere" nederst.
+- På Timer godkendes og rettes timer, og glemte check-ud lukkes.
 - Nyt sted: Steder → skriv eller sig adressen i feltet øverst, se det fundne, og tryk "Godkend og opret". Ejendommens oplysninger (BBR, matrikel) står på stedets side, hvor de også kan rettes.
 - Steder: adresse, kunde, koder, tjekliste, QR-skilt og området på kortet, hvor man må tjekke ind.
 - Check-in sker kun på stedets område, medmindre det er slået fra på stedet. Kan en medarbejder ikke tjekke ind, spørger de kontoret fra vagten, og kontoret får en notifikation og trykker "Tillad check-in".

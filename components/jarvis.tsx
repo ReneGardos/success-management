@@ -138,6 +138,12 @@ export default function Jarvis({ area, storeKey }: { area: Area; storeKey: strin
   }
   const askRef = useRef(ask)
   askRef.current = ask
+  // The menu and the front page open Jarvis with this event, with or without a question.
+  useEffect(() => {
+    const on = (e: Event) => { const q = (e as CustomEvent<string>).detail; setOpen(true); if (q) askRef.current(q) }
+    window.addEventListener("jarvis:ask", on)
+    return () => window.removeEventListener("jarvis:ask", on)
+  }, [])
 
   const toggleSpeak = () => setSpeak((v) => { const n = !v; try { localStorage.setItem("jarvis:speak", n ? "1" : "0") } catch {} if (!n) window.speechSynthesis?.cancel(); return n })
 
