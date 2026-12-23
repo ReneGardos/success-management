@@ -14,10 +14,13 @@ async function open(orgId: string, customerId?: string): Promise<BillVisit[]> {
   const db = createAdminClient()
   const out: BillVisit[] = []
   for (let page = 0; page < 10; page++) {
-    const base = db.from("jobs").select(COLUMNS).eq("org_id", orgId).eq("status", "completed").is("invoice_id", null).not("location.billing_unit", "is", null).order("scheduled_start").order("id").range(page * 500, page * 500 + 499)
-    const { data, error } = await (customerId ? base.eq("location.customer_id", customerId) : base.not("location.customer_id", "is", null))
+    // One plain chain: the client library's types cannot follow a query that is built in steps.
+    const res = await db.from("jobs").select(COLUMNS).eq("org_id", orgId).eq("status", "completed").is("invoice_id", null)
+      .filter("location.billing_unit", "not.is", null).filter("location.customer_id", customerId ? "eq" : "not.is", customerId ?? null)
+      .order("scheduled_start").order("id").range(page * 500, page * 500 + 499)
+    const { data, error } = res as { data: unknown[] | null; error: { message: string } | null }
     if (error) throw new Error(error.message)
-    out.push(...((data ?? []) as unknown as Row[]).map(toVisit).filter((v): v is BillVisit => v !== null))
+    out.push(...((data ?? []) as Row[]).map(toVisit).filter((v): v is BillVisit => v !== null))
     if ((data ?? []).length < 500) break
   }
   return out
