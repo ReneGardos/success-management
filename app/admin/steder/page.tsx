@@ -47,7 +47,7 @@ export default async function LocationsPage({ searchParams }: { searchParams: Pr
         customers={(customerRows ?? []).map((c) => ({ id: String(c.id), label: (c.company as string | null) || String(c.name), contact: (c.contact_name as string | null) ?? null, phone: (c.phone as string | null) ?? null }))}
         checklists={standardChecklists.map((c) => ({ key: c.key, name: c.name, count: c.items.length }))}
       />
-      <details className="pg-fold">
+      <details className="pg-fold" id="uden-opslag">
         <summary><Plus aria-hidden="true" /> Opret uden adresseopslag</summary>
         <form action={saveLocation}><LocationFields customers={customers} /></form>
       </details>

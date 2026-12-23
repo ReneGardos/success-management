@@ -58,3 +58,9 @@ export function groupBillable(all: BillVisit[]): BillGroup[] {
   for (const g of by.values()) g.subtotal = round(billLines(g.visits).reduce((t, l) => t + l.quantity * l.unit_price, 0))
   return [...by.values()].sort((a, b) => b.subtotal - a.subtotal)
 }
+
+/** The lines of a credit note: every price turned around, so a discount on the invoice is taken back too. */
+export const creditLines = <T extends { unit_price: number }>(lines: T[]): T[] => lines.map((l) => ({ ...l, unit_price: Number(l.unit_price) ? -Number(l.unit_price) : 0 }))
+
+/** Whether sent credit notes cover the whole invoice. Only then may its visits be invoiced again. */
+export const fullyCredited = (total: number, sentNotes: number[]) => total > 0 && Math.round((total + sentNotes.reduce((a, b) => a + Number(b), 0)) * 100) <= 0

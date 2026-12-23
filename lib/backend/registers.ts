@@ -50,7 +50,9 @@ export async function searchOfficial(text: string): Promise<SearchResult> {
     return { hits: ranked.hits.slice(0, 8), streets, exact: ranked.exact, townMissed: ranked.townMissed, problem: null }
   } catch (e) {
     console.error("[registers] address search failed", e instanceof Error ? e.message : "?")
-    return { ...none, problem: "Adresseregisteret svarer ikke lige nu. Du kan oprette stedet manuelt." }
+    // The shared token stops working when the register gets its own users. Say so, instead of "try again".
+    const refused = e instanceof Error && /^status 40[13]$/.test(e.message)
+    return { ...none, problem: refused ? "Adresseregisteret kræver nu en nøgle (ADRESSEVAELGER_TOKEN i Vercel). Stedet kan oprettes uden opslag." : "Adresseregisteret svarer ikke lige nu. Stedet kan oprettes uden opslag." }
   }
 }
 
